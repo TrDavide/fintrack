@@ -186,6 +186,11 @@ class Sessione {
   }
 
   async dimensioni(larghezza, altezza, telefono) {
+    this.misure = { larghezza, altezza, telefono };
+    await this.impostaMisure(larghezza, altezza, telefono);
+  }
+
+  async impostaMisure(larghezza, altezza, telefono) {
     await this.invia("Emulation.setDeviceMetricsOverride", {
       width: larghezza,
       height: altezza,
@@ -202,10 +207,28 @@ class Sessione {
     });
   }
 
-  async screenshot() {
+  /** Screenshot della finestra, o dell'intera pagina con `intera = true`. */
+  async screenshot(intera = false) {
+    if (!intera) {
+      const { data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      });
+      return Buffer.from(data, "base64");
+    }
+    // Si allunga temporaneamente la finestra fino all'altezza del contenuto.
+    const { cssContentSize } = await this.invia("Page.getLayoutMetrics");
+    const { larghezza, altezza, telefono } = this.misure;
+    await this.impostaMisure(
+      larghezza,
+      Math.ceil(cssContentSize.height),
+      telefono,
+    );
+    await attesa(400);
     const { data } = await this.invia("Page.captureScreenshot", {
       format: "png",
     });
+    await this.impostaMisure(larghezza, altezza, telefono);
+    await attesa(200);
     return Buffer.from(data, "base64");
   }
 }

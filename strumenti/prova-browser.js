@@ -50,8 +50,12 @@ async function v(espressione) {
   return sessione.valuta(espressione);
 }
 
-async function foto(nome) {
-  writeFileSync(join(cartella, `${nome}.png`), await sessione.screenshot());
+async function foto(nome, intera = false) {
+  await v(`(__.el("#avviso").hidden = true, true)`);
+  writeFileSync(
+    join(cartella, `${nome}.png`),
+    await sessione.screenshot(intera),
+  );
 }
 
 /** Aggiunge un movimento dal modulo. */
@@ -371,6 +375,159 @@ await prova("CA-3.7 l'ultima categoria di un tipo non si elimina", () =>
   })()`),
 );
 
+// ---------------------------------------------------------------- statistiche (fase 2)
+
+/** Mostra le statistiche con un periodo e una vista, e restituisce ciò che si vede. */
+async function statistiche(azioni) {
+  return v(`(async () => {
+    location.hash = "#statistiche"; await __.pausa(300);
+    ${azioni}
+    await __.pausa(400);
+    const grafico = (id) => window.Chart.getChart(document.getElementById(id));
+    const righe = [...document.querySelectorAll("#tabella-statistiche tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent));
+    const piede = [...document.querySelectorAll("#tabella-statistiche tfoot tr")].map((tr) => [...tr.cells].map((c) => c.textContent));
+    return {
+      titolo: __.testo("#periodo-titolo"),
+      vuoto: __.visibile("#statistiche-vuoto"),
+      andamento: __.visibile("#blocco-andamento") ? grafico("grafico-andamento")?.data.labels.length : null,
+      ripartizione: __.visibile("#blocco-ripartizione") ? grafico("grafico-ripartizione")?.data.labels.length : null,
+      righe, piede,
+      larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  })()`);
+}
+
+await prova("carica i dati di esempio (inventati)", () =>
+  v(`(async () => {
+    const dati = await (await fetch("/data/esempio.json")).json();
+    await (await __.storage()).sostituisciTutto(dati);
+    return true;
+  })()`),
+);
+
+// Dicembre 2026 dei dati di esempio, calcolato a mano: uscite 1.105,30 €, entrate 1.812,00 €.
+await prova(
+  "CA-4.1/4.8 mese: totali uguali a quelli calcolati a mano, eliminati esclusi",
+  async () => {
+    const r = await statistiche(`
+    __.clic('[data-periodo="mese"]'); await __.pausa(200);
+    while (!__.testo("#periodo-titolo").startsWith("dicembre 2026")) { __.clic("#periodo-precedente"); await __.pausa(150); }
+    __.clic('[data-vista="uscita"]');`);
+    const svago = r.righe.find((x) => x[0] === "Svago");
+    const ok =
+      r.titolo === "dicembre 2026" &&
+      r.piede[0][1] === "1.105,30\u00a0€" &&
+      svago[1] === "25,00\u00a0€" &&
+      r.andamento === 31 &&
+      r.ripartizione === r.righe.length &&
+      r.righe[0][0] === "Casa e affitto";
+    return ok ? true : r;
+  },
+);
+await foto("09-statistiche-mese", true);
+
+await prova("CA-4.5 le percentuali sommano a 100%", async () => {
+  const r = await statistiche(``);
+  const somma = r.righe.reduce(
+    (s, x) => s + Number(x[2].replace("%", "").replace(",", ".")),
+    0,
+  );
+  return Math.abs(somma - 100) <= 0.1 && r.piede[0][2] === "100,0%"
+    ? true
+    : { somma, piede: r.piede };
+});
+
+await prova("scheda Entrate e scheda Saldo", async () => {
+  const entrate = await statistiche(`__.clic('[data-vista="entrata"]');`);
+  const saldo = await statistiche(`__.clic('[data-vista="saldo"]');`);
+  const ok =
+    entrate.piede[0][1] === "1.812,00\u00a0€" &&
+    saldo.ripartizione === null &&
+    saldo.piede[0][1] === "+706,70\u00a0€" &&
+    saldo.righe[0][1] === "+1.812,00\u00a0€";
+  return ok ? true : { entrate, saldo };
+});
+await foto("10-statistiche-saldo", true);
+
+await prova(
+  "CA-4.2 anno: andamento per mese; settimana: lunedì–domenica",
+  async () => {
+    const anno = await statistiche(
+      `__.clic('[data-vista="uscita"]'); __.clic('[data-periodo="anno"]');`,
+    );
+    const settimana = await statistiche(
+      `__.clic('[data-periodo="settimana"]');`,
+    );
+    const ok =
+      anno.titolo === String(new Date().getFullYear()) &&
+      anno.andamento === 12 &&
+      /^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/.test(settimana.titolo) &&
+      (settimana.vuoto || settimana.andamento === 7);
+    return ok ? true : { anno, settimana };
+  },
+);
+
+await prova("periodo Giorno: niente grafico dell'andamento", async () => {
+  const r = await statistiche(`
+    __.clic('[data-periodo="giorno"]'); await __.pausa(200);
+    // 1° dicembre 2026: affitto nei dati di esempio
+    while (__.testo("#periodo-titolo") !== "01/12/2026") { __.clic("#periodo-precedente"); await __.pausa(100); }`);
+  return r.andamento === null &&
+    r.ripartizione === 1 &&
+    r.righe[0][0] === "Casa e affitto"
+    ? true
+    : r;
+});
+
+await prova(
+  "CA-4.3/4.4 personalizzato: estremi inclusi, fine prima dell'inizio rifiutata, dettaglio per settimana",
+  async () => {
+    const r = await statistiche(`
+    __.clic('[data-periodo="personalizzato"]'); await __.pausa(200);
+    __.scrivi("#periodo-da", "2026-01-01"); __.scrivi("#periodo-a", "2026-03-31");`);
+    const errore = await v(`(async () => {
+    __.scrivi("#periodo-a", "2025-12-01"); await __.pausa(200);
+    return __.testo("#errore-periodo");
+  })()`);
+    const ok =
+      r.titolo === "01/01/2026 – 31/03/2026" &&
+      r.andamento === 14 &&
+      errore.startsWith("La data di fine");
+    return ok ? true : { r, errore };
+  },
+);
+
+await prova(
+  "CA-4.4 personalizzato di un anno: per mese; scorciatoia Ultimi 12 mesi",
+  async () => {
+    const anno = await statistiche(
+      `__.scrivi("#periodo-da", "2026-01-01"); __.scrivi("#periodo-a", "2026-12-31");`,
+    );
+    const dodici = await statistiche(`__.clic("#ultimi-12-mesi");`);
+    return anno.andamento === 12 && dodici.andamento === 12
+      ? true
+      : { anno, dodici };
+  },
+);
+
+await prova("CA-4.6 periodo senza movimenti", async () => {
+  const r = await statistiche(
+    `__.scrivi("#periodo-da", "2001-01-01"); __.scrivi("#periodo-a", "2001-01-31");`,
+  );
+  return r.vuoto && !(await v(`__.visibile("#statistiche-contenuto")`))
+    ? true
+    : r;
+});
+
+await prova(
+  "CA-4.7 statistiche leggibili a 360 px senza scorrimento orizzontale",
+  async () => {
+    const r = await statistiche(`__.clic("#ultimi-12-mesi");`);
+    return r.larghezzaOk;
+  },
+);
+await foto("11-statistiche-12-mesi");
+
 // ---------------------------------------------------------------- lingua e navigazione
 
 await prova(
@@ -387,7 +544,7 @@ await prova(
     location.hash = "#movimenti"; await __.pausa(400);
     const importo = __.testo("#riepilogo-entrate");
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
-      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === "+€1,500.00";
+      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && /^\\+€[\\d,]+\\.\\d{2}$/.test(importo);
   })()`);
   },
 );
