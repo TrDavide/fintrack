@@ -462,14 +462,18 @@ await prova("sincronizzazione automatica dopo un salvataggio", async () => {
 await prova(
   "CA-9.8 offline: lo stato lo dice e al ritorno della rete si sincronizza",
   async () => {
+    let stato;
     await pc.sessione.rete(true);
-    await pc.v(`(async () => { await __.pausa(300); return true; })()`);
-    await aggiungi(pc, { importo: "4", descrizione: "Caffè" });
-    await attesa(2500);
-    const stato = await pc.v(
-      `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return __.testo("#google-stato"); })()`,
-    );
-    await pc.sessione.rete(false);
+    try {
+      await pc.v(`(async () => { await __.pausa(300); return true; })()`);
+      await aggiungi(pc, { importo: "4", descrizione: "Caffè" });
+      await attesa(2500);
+      stato = await pc.v(
+        `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return __.testo("#google-stato"); })()`,
+      );
+    } finally {
+      await pc.sessione.rete(false); // le prove dopo hanno di nuovo la rete
+    }
     await attesa(3500);
     const arrivato = attivi(datiSuDrive("A")).some(
       (m) => m.descrizione === "Caffè",
@@ -487,15 +491,19 @@ await prova(
     rotto.movimenti[0].importoCent = 12.5;
     file.contenuto = JSON.stringify(rotto);
     file.versione++;
-    const prima = await pc.v(
-      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
-    );
-    const stato = await pc.v(`__.sincronizza()`);
-    const dopo = await pc.v(
-      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
-    );
-    file.contenuto = buono;
-    file.versione++;
+    let prima, stato, dopo;
+    try {
+      prima = await pc.v(
+        `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+      );
+      stato = await pc.v(`__.sincronizza()`);
+      dopo = await pc.v(
+        `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+      );
+    } finally {
+      file.contenuto = buono; // le prove dopo ritrovano il file valido
+      file.versione++;
+    }
     return (
       (stato.startsWith("Il file su Google Drive non è valido") &&
         prima === dopo) || { stato }
@@ -529,6 +537,33 @@ await prova(
         revocati === 1 &&
         datiSuDrive("B") !== null &&
         attivi(datiSuDrive("A")).length >= 4) || { testo, conta, revocati }
+    );
+  },
+);
+
+await prova(
+  "cambio di account annullato: il dispositivo risulta scollegato",
+  async () => {
+    await aggiungi(telefono, { importo: "3", descrizione: "Giornalino" });
+    await attesa(2500);
+    const r = await telefono.v(`(async () => {
+    (await import("/js/auth.js")).dimenticaToken();
+    window.__accountFinto = "A";
+    location.hash = "#impostazioni"; await __.pausa(200);
+    __.clic("#google-sincronizza");
+    await __.attendi(__.finestra);
+    const titolo = __.testo("#conferma-titolo");
+    await __.scegli("Annulla");
+    await __.pausa(300);
+    const collegato = await (await __.storage()).leggiImpostazione("googleCollegato");
+    return { titolo, accedi: __.visibile("#google-accedi"), esci: __.visibile("#google-esci"), collegato };
+  })()`);
+    return (
+      (r.titolo === "Account Google diverso" &&
+        r.accedi &&
+        !r.esci &&
+        r.collegato === false) ||
+      r
     );
   },
 );
@@ -572,6 +607,34 @@ await prova(
 );
 
 await prova(
+  "Esci → «Cancella» senza rete: chiede conferma, «Annulla» lascia dati e accesso",
+  async () => {
+    let r;
+    await pc.sessione.rete(true);
+    try {
+      r = await pc.v(`(async () => {
+    const prima = await __.conta();
+    location.hash = "#impostazioni"; await __.pausa(200);
+    __.clic("#google-esci");
+    await __.scegli("Cancella da questo dispositivo");
+    await __.attendi(__.finestra);
+    const titolo = __.testo("#conferma-titolo");
+    await __.scegli("Annulla");
+    return { titolo, uguali: (await __.conta()) === prima, collegato: __.visibile("#google-esci") };
+  })()`);
+    } finally {
+      await pc.sessione.rete(false);
+    }
+    return (
+      (r.titolo === "Dati non ancora su Google Drive" &&
+        r.uguali &&
+        r.collegato) ||
+      r
+    );
+  },
+);
+
+await prova(
   "CA-9.9 Esci → «Cancella da questo dispositivo», poi i dati tornano da Drive",
   async () => {
     const daDrive = attivi(datiSuDrive("A")).length;
@@ -580,11 +643,20 @@ await prova(
         `(async () => {
     location.hash = "#impostazioni"; await __.pausa(200);
     __.clic("#google-esci");
-    __.scegli("Cancella da questo dispositivo");
-    return true;
+    await __.scegli("Cancella da questo dispositivo");
+    await __.pausa(5000); // la pagina si ricarica prima
+    return "la pagina non si è ricaricata";
   })()`,
       )
-      .catch(() => {}); // la pagina si ricarica
+      .then(
+        (esito) => {
+          throw new Error(esito);
+        },
+        (errore) => {
+          // Previsto solo l'errore dovuto alla ricarica della pagina.
+          if (!/context|destroyed|navigat/i.test(errore.message)) throw errore;
+        },
+      );
     await attesa(1500);
     const vuoto = await pc.v(
       `(async () => ({ benvenuto: __.visibile("#benvenuto-inizia"), movimenti: await __.conta(), categorie: (await (await __.storage()).elencaCategorie()).length }))()`,

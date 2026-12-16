@@ -10,7 +10,7 @@ const MARGINE_SCADENZA_MS = 60 * 1000;
 
 let token = null;
 let scadenza = 0;
-let clientToken = null;
+let ultimaRichiesta = 0; // numero della richiesta di token più recente
 let caricamento = null;
 let inAttesa = null; // { risolvi, rifiuta } della richiesta in corso
 
@@ -71,15 +71,23 @@ function ricevuto(risposta) {
   concludi(null, token);
 }
 
-function preparaClient() {
-  clientToken ??= google.accounts.oauth2.initTokenClient({
+/**
+ * Un client per ogni richiesta: le risposte di una finestra di Google aperta prima
+ * (per esempio con un doppio clic) non chiudono la richiesta più recente.
+ */
+function creaClient(numero) {
+  const seAttuale =
+    (funzione) =>
+    (...argomenti) => {
+      if (numero === ultimaRichiesta) funzione(...argomenti);
+    };
+  return google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,
     scope: SCOPE,
-    callback: ricevuto,
+    callback: seAttuale(ricevuto),
     // Finestra chiusa o bloccata: la richiesta finisce senza token.
-    error_callback: () => concludi(new ErroreAccesso("annullato")),
+    error_callback: seAttuale(() => concludi(new ErroreAccesso("annullato"))),
   });
-  return clientToken;
 }
 
 /**
@@ -89,9 +97,10 @@ function preparaClient() {
 export function richiediToken() {
   if (!scriptPronto()) return Promise.reject(new ErroreAccesso("script"));
   concludi(new ErroreAccesso("annullato")); // una richiesta alla volta
+  const numero = ++ultimaRichiesta;
   return new Promise((risolvi, rifiuta) => {
     inAttesa = { risolvi, rifiuta };
-    preparaClient().requestAccessToken({ prompt: "" });
+    creaClient(numero).requestAccessToken({ prompt: "" });
   });
 }
 
