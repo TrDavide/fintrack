@@ -38,11 +38,15 @@ const oggi = () => dataLocale(new Date());
 const stato = {
   periodo: "mese",
   riferimento: oggi(),
+  // true finché l'utente non sposta il periodo con le frecce: allora il periodo segue
+  // la data di oggi anche se la pagina resta aperta dopo mezzanotte.
+  segueOggi: true,
   personalizzato: ultimiMesi(3, oggi()),
   vista: "uscita",
 };
 
 function limiti() {
+  if (stato.segueOggi) stato.riferimento = oggi();
   return stato.periodo === "personalizzato"
     ? stato.personalizzato
     : limitiPeriodo(stato.periodo, stato.riferimento);
@@ -238,11 +242,14 @@ function tabellaSaldo({ entrateCent, usciteCent, saldoCent }) {
 function scegliPeriodo(periodo) {
   stato.periodo = periodo;
   stato.riferimento = oggi();
+  stato.segueOggi = true;
   mostraStatistiche();
 }
 
 function sposta(passi) {
+  if (stato.segueOggi) stato.riferimento = oggi();
   stato.riferimento = spostaPeriodo(stato.periodo, stato.riferimento, passi);
+  stato.segueOggi = stato.riferimento === oggi();
   mostraStatistiche();
 }
 
