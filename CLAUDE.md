@@ -14,13 +14,13 @@ Principi fondamentali:
 - **Italiano e inglese:** interfaccia in italiano (predefinita) con la possibilità di passare
   all'inglese. Tutti i testi stanno in `js/testi.js`.
 
-Organizzazione GitHub: `project-moneytracking`, repository `bilancio-app` (pubblica, solo codice).
-Nota: il lavoro si sta facendo nella repository `fintrack`, oggi privata; nome e visibilità
-definitivi sono una domanda aperta di `SPEC.md` (§8).
+Organizzazione GitHub: `project-moneytracking`, repository `fintrack` (pubblica, solo codice;
+decisione del 16/12/2026). Sito: `https://project-moneytracking.github.io/fintrack/`,
+pubblicato con GitHub Pages dal branch `main`.
 
 ## Stato del progetto
 
-Fase attuale: **4 — pubblicazione e pagina privacy**.
+Fase attuale: **5 — sincronizzazione con Google Drive**.
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -56,7 +56,7 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
 ## Struttura
 
 ```
-bilancio-app/
+fintrack/
 ├── index.html
 ├── privacy.html       # dove finiscono i dati e come cancellarli
 ├── .nojekyll          # Pages serve i file senza elaborarli
@@ -79,11 +79,12 @@ bilancio-app/
 │   ├── ui-categorie.js    # schermata Categorie
 │   ├── ui-statistiche.js  # schermata Statistiche
 │   ├── ui-backup.js       # export/import dall'interfaccia, promemoria, persistenza
-│   └── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
+│   ├── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
+│   └── ui-sincronizzazione.js # accesso Google, stato, riepilogo, Esci
 ├── vendor/            # librerie esterne copiate in locale
 ├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
 ├── test/              # test delle funzioni pure (node --test)
-├── strumenti/         # prova nel browser (Chrome senza finestra), solo per sviluppo
+├── strumenti/         # prove nel browser (Chrome senza finestra, Google finto), solo per sviluppo
 ├── package.json       # solo per i test: nessuna dipendenza, nessun build
 ├── .gitignore         # include CLAUDE.local.md
 └── README.md
@@ -137,6 +138,8 @@ Regole:
 - Le categorie predefinite hanno `id` fissi (es. `casa`, `stipendio`). Finché `rinominata` è
   `false` il nome mostrato è la traduzione in `testi.js` (`nome` conserva quello italiano);
   quando l'utente cambia il nome si salva il suo e `rinominata` diventa `true`.
+  Appena create hanno `creatoIl` e `aggiornatoIl` fissi (`2000-01-01T00:00:00.000Z`): sono identiche
+  su ogni dispositivo e qualsiasi modifica dell'utente vince nell'unione con Drive.
 - `tipo` vale solo `"entrata"` o `"uscita"`; una categoria ha lo stesso tipo dei suoi movimenti.
 - Una categoria usata da almeno un movimento non eliminato non si può eliminare.
 - Se il formato cambia, aumentare `versione` e gestire la migrazione (Dexie `version().upgrade()`
@@ -150,7 +153,8 @@ Regole:
   `eliminaMovimento(id)`, `elencaCategorie()`, `salvaCategoria(c)`, `eliminaCategoria(id)`,
   `esportaTutto()`, `sostituisciTutto(dati)`, `richiediPersistenza()`; inoltre
   `ripristinaMovimento(id)`, `creaCategorieIniziali()`, `spostaEdEliminaCategoria(daId, aId)`,
-  `leggiImpostazione(chiave)`, `salvaImpostazione(chiave, valore)`.
+  `leggiImpostazione(chiave)`, `salvaImpostazione(chiave, valore)`; per la fase 5
+  `unisciDati(remoto)`, `sostituisciOvunqueDati(dati, remoto)`, `svuotaDati()`, `cancellaTutto()`.
 - `storage.js` valida ogni record con `model.js` prima di salvarlo.
 - Dopo il primo salvataggio chiamare `navigator.storage.persist()` e mostrare l'esito
   nelle impostazioni.
@@ -158,6 +162,9 @@ Regole:
 - L'import sostituisce tutti i dati: chiedere conferma e suggerire prima un export.
   Il file viene controllato per intero (`erroriFile` in `model.js`, max 10 MB): se anche un solo
   record non è valido si rifiuta tutto. `sostituisciTutto` lo ricontrolla prima di scrivere.
+- Con Google collegato l'import "sostituisce ovunque" (decisione del 16/12/2026): dopo una seconda
+  conferma, i record del file ricevono `aggiornatoIl` attuale e tutti gli altri conosciuti (locali e
+  su Drive) vengono eliminati logicamente; poi si sincronizza, così vale anche sugli altri dispositivi.
 - CSV per Excel: solo movimenti non eliminati, UTF-8 con BOM; in italiano `;` e virgola decimale,
   in inglese `,` e punto; uscite con il meno; testi che iniziano con `= + - @` preceduti da `'`.
 
@@ -178,9 +185,17 @@ Regole:
 - `merge.js` (funzioni pure): unione per `id`; se lo stesso record esiste da entrambe le parti
   vince quello con `aggiornatoIl` più recente; le eliminazioni logiche si propagano come
   qualsiasi altra modifica.
+- `merge.js` rende anche coerente il risultato: una categoria eliminata altrove ma usata da un
+  movimento non eliminato torna attiva; le categorie doppie (stesso tipo e stesso campo `nome`,
+  senza maiuscole) si fondono nella più vecchia (`creatoIl`, poi `id` minore).
 - Al primo accesso su un dispositivo che ha già dati locali: unire, non sovrascrivere.
-- Sincronizzare all'apertura (se l'utente è già collegato), dopo ogni salvataggio e con un
-  pulsante "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
+- Riconoscere l'account: `about?fields=user(permissionId,emailAddress)` (basta `drive.appdata`).
+  Sul dispositivo si salva solo l'impronta SHA-256 di `permissionId` (`ultimoAccount`); l'email
+  resta in memoria, solo per mostrarla.
+- Sincronizzare dopo ogni salvataggio, al ritorno online e con il pulsante "Sincronizza ora".
+  All'apertura, se l'utente è già collegato, il token non c'è più (è solo in memoria) e Google
+  ne dà uno nuovo solo dopo un clic: l'app carica lo script di Google e mostra un avviso con
+  "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
 - Client ID OAuth in `js/config.js`: è pubblico e può stare nel codice. Non esiste client secret.
 
 ## Statistiche
@@ -206,8 +221,9 @@ e assenza di XSS sono la priorità.
 - `index.html` contiene una Content Security Policy in un tag `<meta http-equiv>`, con base
   `default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`.
   Dalla fase 5 si aggiungono solo le origini Google necessarie: quelle indicate dalla guida
-  "Content Security Policy" di Google Identity Services e `https://www.googleapis.com`
-  in `connect-src`. Niente script inline e niente attributi `onclick`. Se la CSP blocca
+  "Content Security Policy" di Google Identity Services (`script-src` …`/gsi/client`,
+  `style-src` …`/gsi/style`, `frame-src` e `connect-src` `https://accounts.google.com/gsi/`)
+  e `https://www.googleapis.com` in `connect-src`. Niente script inline e niente attributi `onclick`. Se la CSP blocca
   qualcosa, correggere il codice; non allargare la CSP senza chiedere.
 - Nessuna richiesta di rete verso terzi oltre a Google (solo per chi ha fatto l'accesso):
   niente CDN, analytics, font esterni o tracker.
@@ -233,6 +249,8 @@ e assenza di XSS sono la priorità.
 - Test delle funzioni pure: `npm test` (oppure `node --test "test/*.test.js"`), nessuna dipendenza.
 - Prova nel browser con i criteri di `SPEC.md`: avviare il server (`python3 -m http.server 8123`)
   e poi `node strumenti/prova-browser.js http://localhost:8123/ screenshot` (serve Chrome).
+  Sincronizzazione (due browser, Google e Drive finti, nessun account vero):
+  `node strumenti/prova-sincronizzazione.js http://localhost:8123/ screenshot`.
 - Prima di ogni sessione: `git pull`.
 - Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`,
   salvo richiesta esplicita di Alessandro nella sessione (anche per il codice dell'app).

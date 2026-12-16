@@ -12,7 +12,8 @@ va segnalato e deciso insieme, non scelto da soli.
 ## 1. Obiettivo
 
 Un tracker personale di entrate e uscite, **gratuito** e **privato**, pubblicato con GitHub Pages
-dalla repository `project-moneytracking/bilancio-app`. Chiunque abbia il link può:
+dalla repository `project-moneytracking/fintrack` (`https://project-moneytracking.github.io/fintrack/`).
+Chiunque abbia il link può:
 
 - registrare entrate e uscite con importo, data, categoria e descrizione;
 - gestire le proprie categorie;
@@ -381,19 +382,15 @@ Decise in questa sessione, da applicare con una PR separata:
    tracciamento contraddicono `CLAUDE.md` e i requisiti di privacy. Proposta: spostarle in un
    elenco "mai", oppure tenerle sapendo che richiederebbero di rivedere i principi del progetto.
    Da decidere insieme al socio.
-2. **Riconoscere l'account Google** (fase 5, §4.9 "Account diverso"): come sapere quale account
-   ha usato l'ultima volta il browser restando con il solo permesso `drive.appdata` e senza
-   salvare dati personali in chiaro. Da verificare sulla documentazione di Google in fase 5.
-3. **Import con Google collegato** (fase 3/5): un import che "sostituisce tutto" verrebbe in parte
-   annullato dalla sincronizzazione successiva, perché i record presenti solo su Drive tornerebbero.
-   Va deciso il comportamento (es. sostituire anche su Drive, con una seconda conferma).
+2. ~~**Riconoscere l'account Google**~~ — proposta in fase 5: identificativo dell'utente da
+   `about.get` (accetta il permesso `drive.appdata`); sul dispositivo solo la sua impronta SHA-256,
+   l'email solo in memoria. In attesa di conferma.
+3. ~~**Import con Google collegato**~~ — deciso il 16/12/2026: "sostituisce ovunque", con una
+   seconda conferma (vedi `CLAUDE.md`, "Storage locale").
 4. **Budget per categoria** (fase 7): mensile o anche per altri periodi? Avvisi al superamento?
    Come si mostra nelle statistiche? Serve un campo o una tabella nuova (quindi `versione: 2`).
-5. **Nome e visibilità della repository:** `CLAUDE.md` e questa specifica parlano di
-   `bilancio-app` pubblica, ma il lavoro si sta facendo in `project-moneytracking/fintrack`, che
-   il 16/12/2026 è **privata**. Va deciso il nome definitivo (e aggiornato in `CLAUDE.md` e qui).
-   Con un'organizzazione GitHub gratuita, Pages funziona solo con repository pubbliche: va resa
-   pubblica prima della fase 4.
+5. ~~**Nome e visibilità della repository:**~~ — deciso il 16/12/2026: si tiene `fintrack`, resa
+   pubblica, con Pages da `main`.
 6. **Nomi tradotti delle categorie predefinite** (CA-3.8): come distinguere nel modello dei dati
    una categoria predefinita mai rinominata (nome tradotto in base alla lingua) da una rinominata
    (nome dell'utente). Proposta: per le predefinite non rinominate `nome` resta il nome italiano

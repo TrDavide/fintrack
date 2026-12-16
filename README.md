@@ -23,7 +23,10 @@ python3 -m http.server 8123
 npm test                                   # funzioni pure, con il test runner di Node
 python3 -m http.server 8123 &              # in un altro terminale
 node strumenti/prova-browser.js http://localhost:8123/ screenshot   # prova in Chrome
+node strumenti/prova-sincronizzazione.js http://localhost:8123/ screenshot   # Google Drive finto
 ```
+
+Sito pubblicato: https://project-moneytracking.github.io/fintrack/
 
 La prova nel browser segue i criteri di accettazione di `SPEC.md`, salva gli screenshot nella
 cartella indicata e controlla che non ci siano errori in console, violazioni della CSP o
