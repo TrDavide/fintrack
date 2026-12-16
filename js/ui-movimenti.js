@@ -54,16 +54,23 @@ function oggi() {
 
 // ---------------------------------------------------------------- elenco
 
+// Numero dell'ultimo ridisegno chiesto: se uno più vecchio finisce dopo, non tocca l'elenco.
+let ultimoDisegno = 0;
+
 export async function mostraMovimenti() {
+  const numero = ++ultimoDisegno;
   const [movimenti, categorie] = await Promise.all([
     storage.elencaMovimenti(),
     storage.elencaCategorie(),
   ]);
+  if (numero !== ultimoDisegno) return;
   stato.categorie = categorie;
   const { da, a } = limitiMese(stato.mese);
   const delMese = filtraPeriodo(movimenti, da, a);
 
-  $("promemoria-backup").hidden = !(await serveIlPromemoria(movimenti));
+  const promemoria = await serveIlPromemoria(movimenti);
+  if (numero !== ultimoDisegno) return;
+  $("promemoria-backup").hidden = !promemoria;
   $("mese-titolo").textContent = formattaMese(stato.mese);
   mostraRiepilogo(totali(delMese));
 

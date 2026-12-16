@@ -100,7 +100,12 @@ export function richiediToken() {
   const numero = ++ultimaRichiesta;
   return new Promise((risolvi, rifiuta) => {
     inAttesa = { risolvi, rifiuta };
-    creaClient(numero).requestAccessToken({ prompt: "" });
+    try {
+      creaClient(numero).requestAccessToken({ prompt: "" });
+    } catch (errore) {
+      console.warn(errore);
+      concludi(new ErroreAccesso("google"));
+    }
   });
 }
 
@@ -126,6 +131,9 @@ const ATTESA_REVOCA_MS = 5000;
  * qualche secondo: se Google non risponde, il token è comunque già dimenticato.
  */
 export function esci() {
+  // Un accesso ancora in corso viene annullato: la sua risposta non deve ricollegare.
+  ultimaRichiesta++;
+  concludi(new ErroreAccesso("annullato"));
   const daRevocare = token;
   dimenticaToken();
   if (!daRevocare || !scriptPronto()) return Promise.resolve();
