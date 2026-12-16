@@ -71,7 +71,11 @@ function creaVoce(c) {
       classe: "riga-categoria",
       attributi: {
         type: "button",
-        "aria-label": t("categorie.modifica", { nome }),
+        // aria-label sostituisce il testo del pulsante: deve dire anche il budget.
+        "aria-label": [
+          t("categorie.modifica", { nome }),
+          ...testoBudget(c).map((s) => s.textContent),
+        ].join(". "),
       },
     },
     [pallino, crea("span", { testo: nome }, testoBudget(c))],

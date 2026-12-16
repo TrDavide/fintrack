@@ -146,6 +146,28 @@ test("«Palestra» creata su due dispositivi diventa una sola con tutti i movime
   assert.ok(stessiDati(unisci(telefono, unito, ADESSO), unito));
 });
 
+test("fondendo categorie doppie il budget di quella eliminata passa a quella che resta", () => {
+  const vecchia = categoria("v", "Palestra", {
+    creatoIl: "2026-12-02T10:00:00.000Z",
+  });
+  const nuova = categoria("n", "palestra", {
+    creatoIl: "2026-12-05T10:00:00.000Z",
+    budgetMensileCent: 3000,
+  });
+  const unito = unisci(dati([], [vecchia]), dati([], [nuova]), ADESSO);
+  const resta = perId(unito.categorie, "v");
+  assert.equal(resta.eliminato, false);
+  assert.equal(resta.budgetMensileCent, 3000);
+  assert.equal(resta.aggiornatoIl, ADESSO);
+  assert.equal(perId(unito.categorie, "n").eliminato, true);
+  // Se quella che resta ha già un budget, lo tiene.
+  const conBudget = { ...vecchia, budgetMensileCent: 5000 };
+  const altro = unisci(dati([], [conBudget]), dati([], [nuova]), ADESSO);
+  assert.equal(perId(altro.categorie, "v").budgetMensileCent, 5000);
+  // Unendo di nuovo il risultato non cambia.
+  assert.ok(stessiDati(unisci(dati([], [nuova]), unito, ADESSO), unito));
+});
+
 test("categorie con lo stesso nome ma tipo diverso, o già eliminate, non si fondono", () => {
   const fusioni = trovaDoppie([
     categoria("u", "Regali extra"),

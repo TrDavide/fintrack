@@ -75,10 +75,33 @@ export function trovaDoppie(categorie) {
 }
 
 /**
+ * Fondendo le categorie doppie il budget non si perde: se quella che resta non ne ha
+ * e una di quelle fuse sì, prende quello modificato più di recente (a parità, `id` minore).
+ * Restituisce una Map idCheResta → budgetMensileCent.
+ */
+function budgetDaEreditare(categorie, fusioni) {
+  const perId = new Map(categorie.map((c) => [c.id, c]));
+  const scelte = new Map(); // idCheResta → categoria fusa da cui prendere il budget
+  for (const [idFusa, idResta] of fusioni) {
+    const fusa = perId.get(idFusa);
+    if (perId.get(idResta).budgetMensileCent != null) continue;
+    if (fusa.budgetMensileCent == null) continue;
+    const scelta = scelte.get(idResta);
+    const meglio =
+      !scelta ||
+      fusa.aggiornatoIl > scelta.aggiornatoIl ||
+      (fusa.aggiornatoIl === scelta.aggiornatoIl && fusa.id < scelta.id);
+    if (meglio) scelte.set(idResta, fusa);
+  }
+  return new Map([...scelte].map(([id, c]) => [id, c.budgetMensileCent]));
+}
+
+/**
  * Rende coerenti i dati uniti, in due passi:
  * 1. un movimento non eliminato che punta a una categoria eliminata su un altro
  *    dispositivo la fa tornare attiva (una categoria usata non si può eliminare);
- * 2. le categorie doppie si fondono: i movimenti passano a quella che resta.
+ * 2. le categorie doppie si fondono: i movimenti (e il budget, se quella che resta
+ *    non ne ha uno) passano a quella che resta.
  * Ogni record cambiato riceve `aggiornatoIl = adesso`, così la correzione si propaga.
  */
 export function rendiCoerente(dati, adesso) {
@@ -91,9 +114,16 @@ export function rendiCoerente(dati, adesso) {
       : c,
   );
   const fusioni = trovaDoppie(ripristinate);
-  const categorie = ripristinate.map((c) =>
-    fusioni.has(c.id) ? { ...c, eliminato: true, aggiornatoIl: adesso } : c,
-  );
+  const budgetEreditati = budgetDaEreditare(ripristinate, fusioni);
+  const categorie = ripristinate.map((c) => {
+    if (fusioni.has(c.id))
+      return { ...c, eliminato: true, aggiornatoIl: adesso };
+    if (budgetEreditati.has(c.id)) {
+      const budgetMensileCent = budgetEreditati.get(c.id);
+      return { ...c, budgetMensileCent, aggiornatoIl: adesso };
+    }
+    return c;
+  });
   const movimenti = dati.movimenti.map((m) =>
     fusioni.has(m.categoriaId)
       ? { ...m, categoriaId: fusioni.get(m.categoriaId), aggiornatoIl: adesso }

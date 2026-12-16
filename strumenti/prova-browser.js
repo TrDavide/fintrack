@@ -737,6 +737,8 @@ await prova(
     __.scrivi("#campo-budget", "350");
     __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
     const elenco = __.testo("#categorie-uscita").replace(/\\s+/g, " ");
+    const etichetta = [...document.querySelectorAll("#categorie-uscita .riga-categoria")]
+      .find((b) => b.textContent.includes("Spesa alimentare")).getAttribute("aria-label").replace(/\\s+/g, " ");
     await apri("Svago");
     __.scrivi("#campo-budget", "");
     __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
@@ -745,12 +747,13 @@ await prova(
     await apri("Stipendio");
     const nascostoEntrate = !__.visibile("#campo-budget");
     __.clic("#categoria-annulla"); await __.pausa(300);
-    return { iniziale, errore, elenco: elenco.includes("Budget 350,00 € al mese"), spesa: cat.spesa, svago: cat.svago, nascostoEntrate };
+    return { iniziale, errore, elenco: elenco.includes("Budget 350,00 € al mese"), etichetta: etichetta.includes("Budget 350,00 € al mese"), spesa: cat.spesa, svago: cat.svago, nascostoEntrate };
   })()`);
     return (
       (r.iniziale === "400,00" &&
         r.errore !== "" &&
         r.elenco &&
+        r.etichetta &&
         r.spesa === 35000 &&
         r.svago === null &&
         r.nascostoEntrate) ||

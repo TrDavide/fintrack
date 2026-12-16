@@ -478,17 +478,30 @@ await prova(
   "un file su Drive della versione 1 (senza budget) viene accettato",
   async () => {
     const [file] = fileDi("A");
-    const vecchio = JSON.parse(file.contenuto);
+    const originale = file.contenuto;
+    const vecchio = JSON.parse(originale);
     vecchio.versione = 1;
     for (const c of vecchio.categorie) delete c.budgetMensileCent;
     file.contenuto = JSON.stringify(vecchio);
     file.versione++;
-    const stato = await telefono.v(`__.sincronizza()`);
-    const conta = await telefono.v(`__.conta()`);
+    let stato, conta, dopo;
+    try {
+      stato = await telefono.v(`__.sincronizza()`);
+      conta = await telefono.v(`__.conta()`);
+      dopo = datiSuDrive("A").versione; // la sincronizzazione lo riscrive in versione 2
+    } finally {
+      if (datiSuDrive("A").versione !== 2) {
+        file.contenuto = originale; // le prove dopo non partono da un file vecchio
+        file.versione++;
+      }
+    }
     return (
-      (stato.startsWith("Ultima sincronizzazione") && conta > 0) || {
+      (stato.startsWith("Ultima sincronizzazione") &&
+        conta > 0 &&
+        dopo === 2) || {
         stato,
         conta,
+        dopo,
       }
     );
   },

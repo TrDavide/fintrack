@@ -119,10 +119,11 @@ async function scaricaFile(id) {
     throw new ErroreSincronizzazione("file-non-valido", ["file.troppo-grande"]);
   }
   const testo = new TextDecoder().decode(contenuto);
-  let dati;
+  let letto, dati;
   try {
     // Un file scritto da una versione precedente dell'app si converte prima del controllo.
-    dati = convertiFile(JSON.parse(testo));
+    letto = JSON.parse(testo);
+    dati = convertiFile(letto);
   } catch {
     throw new ErroreSincronizzazione("file-non-valido", ["file.non-json"]);
   }
@@ -134,16 +135,17 @@ async function scaricaFile(id) {
       errori.map((e) => e.chiave),
     );
   }
-  return dati;
+  return { dati, vecchioFormato: letto.versione !== dati.versione };
 }
 
 /**
- * Legge lo stato di Drive: { file: {id, version} | null, dati: oggetto validato | null }.
+ * Legge lo stato di Drive: { file: {id, version} | null, dati: oggetto validato | null,
+ * vecchioFormato: true se il file è di una versione precedente e va riscritto }.
  */
 export async function leggiDrive() {
   const file = await cercaFile();
-  if (!file) return { file: null, dati: null };
-  return { file, dati: await scaricaFile(file.id) };
+  if (!file) return { file: null, dati: null, vecchioFormato: false };
+  return { file, ...(await scaricaFile(file.id)) };
 }
 
 async function caricaFile(file, dati) {
@@ -194,7 +196,9 @@ export async function unisciECarica(drive) {
   for (let tentativo = 0; tentativo < TENTATIVI; tentativo++) {
     const adesso = new Date().toISOString();
     const unito = await storage.unisciDati(stato.dati, adesso);
-    if (stato.dati && stessiDati(unito, stato.dati)) return unito;
+    // Nessun cambiamento: non si carica nulla, a meno che il file sia nel formato vecchio.
+    if (stato.dati && !stato.vecchioFormato && stessiDati(unito, stato.dati))
+      return unito;
     const versioneAttuale = stato.file
       ? await versioneFile(stato.file.id)
       : null;
