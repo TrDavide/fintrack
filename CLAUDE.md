@@ -20,7 +20,7 @@ definitivi sono una domanda aperta di `SPEC.md` (§8).
 
 ## Stato del progetto
 
-Fase attuale: **3 — backup e persistenza**.
+Fase attuale: **4 — pubblicazione e pagina privacy**.
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -218,7 +218,9 @@ e assenza di XSS sono la priorità.
 - Nessun segreto o dato reale nella repository.
 - Tutti i siti Pages dell'organizzazione condividono l'origine `project-moneytracking.github.io`
   e quindi lo stesso spazio del browser: non pubblicare altri siti Pages in questa organizzazione.
-- `privacy.html` spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
+- Lo script di Google Identity Services si carica solo quando l'utente sceglie di accedere
+  (o è già collegato), così chi non usa Google non manda nessuna richiesta a Google.
+- `privacy.html` (italiano e inglese) spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
   che noi non li riceviamo, quale permesso Google viene chiesto, come cancellarli
   (Drive → Impostazioni → Gestisci app → elimina i dati nascosti dell'app).
 

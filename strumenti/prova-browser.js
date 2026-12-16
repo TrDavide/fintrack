@@ -58,7 +58,7 @@ async function v(espressione) {
 }
 
 async function foto(nome, intera = false) {
-  await v(`(__.el("#avviso").hidden = true, true)`);
+  await v(`(__.el("#avviso") && (__.el("#avviso").hidden = true), true)`);
   writeFileSync(
     join(cartella, `${nome}.png`),
     await sessione.screenshot(intera),
@@ -86,6 +86,14 @@ async function aggiungi({
 }
 
 const sessione = await avviaChrome();
+// Se qualcosa si rompe a metà, Chrome va chiuso comunque (altrimenti la prova dopo lo riusa).
+for (const evento of ["uncaughtException", "unhandledRejection"]) {
+  process.on(evento, async (errore) => {
+    console.error(errore);
+    await sessione.chiudiTutto();
+    process.exit(1);
+  });
+}
 await sessione.osserva();
 await sessione.dimensioni(360, 780, true);
 await sessione.vai(indirizzo);
@@ -695,6 +703,35 @@ await prova(
       `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
     );
     return nelDatabase === JSON.stringify(JSON.parse(backupScaricato));
+  },
+);
+
+// ---------------------------------------------------------------- privacy (fase 4)
+
+await prova(
+  "CA-8.2 pagina privacy raggiungibile dalle impostazioni, in italiano e inglese",
+  async () => {
+    await v(
+      `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
+    );
+    const href = await v(`__.el("#link-privacy").href`);
+    await sessione.vai(href);
+    const r = await v(`({
+    it: document.querySelector("#italiano h1").textContent,
+    en: document.querySelector("#english h1").textContent,
+    appdata: document.body.textContent.includes("drive.appdata"),
+    cancella: document.body.textContent.includes("Elimina dati app nascosti"),
+    larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
+  })`);
+    await foto("14-privacy", true);
+    await sessione.vai(indirizzo);
+    const ok =
+      r.it === "Dove finiscono i tuoi dati" &&
+      r.en === "Where your data goes" &&
+      r.appdata &&
+      r.cancella &&
+      r.larghezzaOk;
+    return ok ? true : r;
   },
 );
 
