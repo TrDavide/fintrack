@@ -24,6 +24,8 @@ npm test                                   # funzioni pure, con il test runner d
 python3 -m http.server 8123 &              # in un altro terminale
 node strumenti/prova-browser.js http://localhost:8123/ screenshot   # prova in Chrome
 node strumenti/prova-sincronizzazione.js http://localhost:8123/ screenshot   # Google Drive finto
+node strumenti/prova-offline.js screenshot   # app installabile e senza rete
+npm run versione                           # dopo ogni modifica ai file dell'app
 ```
 
 Sito pubblicato: https://project-moneytracking.github.io/fintrack/

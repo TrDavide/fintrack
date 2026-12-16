@@ -20,7 +20,7 @@ pubblicato con GitHub Pages dal branch `main`.
 
 ## Stato del progetto
 
-Fase attuale: **5 — sincronizzazione con Google Drive**.
+Fase attuale: **6 — app installabile e offline**.
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -59,9 +59,11 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
 fintrack/
 ├── index.html
 ├── privacy.html       # dove finiscono i dati e come cancellarli
+├── manifest.webmanifest # nome, colori e icone dell'app installabile
+├── service-worker.js  # salva i file dell'app per l'uso offline (mai le richieste a Google)
 ├── .nojekyll          # Pages serve i file senza elaborarli
 ├── css/style.css
-├── icone/             # icona dell'app (SVG)
+├── icone/             # icona dell'app: SVG e PNG (192, 512, maskable, apple-touch-icon)
 ├── js/
 │   ├── main.js        # avvio e navigazione tra le schermate
 │   ├── testi.js       # testi in italiano e inglese, formati di importi e date
@@ -198,6 +200,17 @@ Regole:
   "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
 - Client ID OAuth in `js/config.js`: è pubblico e può stare nel codice. Non esiste client secret.
 
+## App installabile e offline (fase 6)
+
+- `manifest.webmanifest` con `start_url` e `scope` relativi (`./`): il sito sta in `/fintrack/`.
+- `service-worker.js` salva alla prima visita tutti i file elencati in `FILE` e li serve dalla
+  cache; le richieste verso altre origini (Google) non le tocca mai e non le salva.
+- `VERSIONE` è l'impronta dei file salvati: dopo ogni modifica ai file dell'app eseguire
+  `npm run versione` (il test `test/service-worker.test.js` fallisce se ci si dimentica o se un
+  file dell'app manca da `FILE`). Gli utenti ricevono la nuova versione alla riapertura successiva.
+- Le cache hanno il prefisso `bilancio-` e si cancellano solo quelle: l'origine è condivisa.
+- Le icone PNG si rigenerano dagli SVG con `node strumenti/crea-icone.js http://localhost:8123/`.
+
 ## Statistiche
 
 - Tutte derivano da `raggruppa(movimenti, per, tipo)` in `stats.js`.
@@ -253,6 +266,8 @@ e assenza di XSS sono la priorità.
   e poi `node strumenti/prova-browser.js http://localhost:8123/ screenshot` (serve Chrome).
   Sincronizzazione (due browser, Google e Drive finti, nessun account vero):
   `node strumenti/prova-sincronizzazione.js http://localhost:8123/ screenshot`.
+  Offline e installazione (avvia da sé un server sulla porta 8124):
+  `node strumenti/prova-offline.js screenshot`.
 - Prima di ogni sessione: `git pull`.
 - Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`,
   salvo richiesta esplicita di Alessandro nella sessione (anche per il codice dell'app).
