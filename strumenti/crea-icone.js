@@ -17,9 +17,15 @@ const ICONE = [
   ["icone/icona-maskable.svg", 180, "icone/apple-touch-icon.png", false],
 ];
 
+// Prima si controlla che ogni SVG esista: una pagina di errore non deve diventare un'icona.
+for (const [svg] of ICONE) {
+  const risposta = await fetch(new URL(svg, indirizzo));
+  if (!risposta.ok) throw new Error(`${svg}: risposta ${risposta.status}`);
+}
+
 const sessione = await avviaChrome();
-await sessione.osserva();
 try {
+  await sessione.osserva();
   for (const [svg, lato, png, trasparente] of ICONE) {
     await sessione.dimensioni(lato, lato, false);
     await sessione.invia("Emulation.setDefaultBackgroundColorOverride", {
