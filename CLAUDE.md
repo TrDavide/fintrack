@@ -20,7 +20,7 @@ pubblicato con GitHub Pages dal branch `main`.
 
 ## Stato del progetto
 
-Fase attuale: **6 — app installabile e offline**.
+Fase attuale: **7 — rifiniture: filtri e budget** (ultima fase del piano).
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -101,11 +101,11 @@ non vanno nel backup e non si sincronizzano).
 
 ```json
 {
-  "versione": 1,
+  "versione": 2,
   "categorie": [
     {
       "id": "casa", "nome": "Casa e affitto", "tipo": "uscita", "colore": "#257de0",
-      "rinominata": false, "creatoIl": "2026-12-16T11:08:00Z",
+      "rinominata": false, "budgetMensileCent": 40000, "creatoIl": "2026-12-16T11:08:00Z",
       "aggiornatoIl": "2026-12-16T11:08:00Z", "eliminato": false
     }
   ],
@@ -143,6 +143,10 @@ Regole:
   Appena create hanno `creatoIl` e `aggiornatoIl` fissi (`2000-01-01T00:00:00.000Z`): sono identiche
   su ogni dispositivo e qualsiasi modifica dell'utente vince nell'unione con Drive.
 - `tipo` vale solo `"entrata"` o `"uscita"`; una categoria ha lo stesso tipo dei suoi movimenti.
+- `budgetMensileCent` (versione 2, fase 7): `null` oppure centesimi interi > 0, solo per le categorie
+  di uscita. È un budget al mese: le Statistiche, con il periodo Mese, mostrano speso/budget.
+- Versione 2 (16/12/2026): i file della versione 1 (backup e Drive) si convertono con `convertiFile`
+  in `model.js` prima del controllo; IndexedDB passa alla versione 2 con `upgrade()` in `storage.js`.
 - Una categoria usata da almeno un movimento non eliminato non si può eliminare.
 - Se il formato cambia, aumentare `versione` e gestire la migrazione (Dexie `version().upgrade()`
   e conversione dei file vecchi in `backup.js` e `sync.js`).
@@ -220,6 +224,9 @@ Regole:
 - Le date restano stringhe `AAAA-MM-GG`; per contare i giorni si usa `Date` in UTC, mai l'ora
   locale, così il fuso orario non sposta le date.
 - Ogni grafico ha accanto la tabella con gli stessi valori (accessibilità).
+- Filtri dell'elenco (fase 7): `filtraMovimenti(movimenti, filtri)` in `stats.js` (tipo, categorie,
+  date, ricerca senza maiuscole né accenti). I filtri restano solo in memoria.
+- Budget: `avanzamentoBudget(movimenti, categorie, mese)` in `stats.js`.
 - `stats.js`, `model.js` e `merge.js` contengono solo funzioni pure (niente DOM, niente
   storage, niente rete), così si possono testare in isolamento.
 
