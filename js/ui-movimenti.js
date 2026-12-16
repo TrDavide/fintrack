@@ -10,7 +10,10 @@ import {
   scriviImporto,
 } from "./model.js";
 import {
+  filtraMovimenti,
   filtraPeriodo,
+  filtriAttivi,
+  filtriVuoti,
   limitiMese,
   perGiornoDecrescente,
   spostaMese,
@@ -25,6 +28,7 @@ import {
   linguaCorrente,
   nomeCategoria,
   t,
+  tPlurale,
 } from "./testi.js";
 import {
   $,
@@ -45,6 +49,9 @@ const stato = {
   // Movimento in modifica (null = nuovo) e tipo scelto nel modulo.
   inModifica: null,
   tipo: "uscita",
+  // Filtri dell'elenco (fase 7): solo in memoria, quindi azzerati a ogni apertura (CA-11.3).
+  filtri: filtriVuoti(),
+  chiaveCategorieFiltro: "",
 };
 
 function oggi() {
@@ -59,25 +66,140 @@ export async function mostraMovimenti() {
     storage.elencaCategorie(),
   ]);
   stato.categorie = categorie;
+  mostraCategorieFiltro();
+  const filtrando = filtriAttivi(stato.filtri);
   const { da, a } = limitiMese(stato.mese);
-  const delMese = filtraPeriodo(movimenti, da, a);
+  const visibili = filtrando
+    ? filtraMovimenti(movimenti, stato.filtri)
+    : filtraPeriodo(movimenti, da, a);
 
   $("promemoria-backup").hidden = !(await serveIlPromemoria(movimenti));
+  $("navigatore-mese").hidden = filtrando;
+  $("riepilogo-mese").hidden = filtrando;
+  $("risultati-filtri").hidden = !filtrando;
   $("mese-titolo").textContent = formattaMese(stato.mese);
-  mostraRiepilogo(totali(delMese));
+  if (filtrando) mostraRisultati(visibili);
+  else mostraRiepilogo(totali(visibili));
 
   const vuoto = $("movimenti-vuoto");
   const nessunoInAssoluto = !movimenti.some((m) => !m.eliminato);
-  vuoto.hidden = delMese.length > 0;
+  vuoto.hidden = visibili.length > 0;
   vuoto.textContent = t(
-    nessunoInAssoluto ? "movimenti.vuoto" : "movimenti.vuoto-mese",
+    filtrando
+      ? "filtri.nessuno"
+      : nessunoInAssoluto
+        ? "movimenti.vuoto"
+        : "movimenti.vuoto-mese",
   );
 
   const elenco = $("elenco-movimenti");
   svuota(elenco);
-  for (const gruppo of perGiornoDecrescente(delMese)) {
+  for (const gruppo of perGiornoDecrescente(visibili)) {
     elenco.append(creaGruppoGiorno(gruppo));
   }
+}
+
+/** Numero di risultati e totale (entrate − uscite) dei movimenti filtrati (CA-11.2). */
+function mostraRisultati(visibili) {
+  const { saldoCent } = totali(visibili);
+  $("risultati-numero").textContent = tPlurale(
+    "filtri.risultati",
+    visibili.length,
+  );
+  const totale = $("risultati-totale");
+  totale.textContent = t("filtri.totale", { totale: formattaSaldo(saldoCent) });
+  totale.classList.toggle("entrata", saldoCent > 0);
+  totale.classList.toggle("uscita", saldoCent < 0);
+}
+
+// ---------------------------------------------------------------- filtri
+
+/** Caselle delle categorie: si ricreano solo se cambiano categorie, tipo o lingua. */
+function mostraCategorieFiltro() {
+  const scelte = stato.categorie
+    .filter(
+      (c) =>
+        !c.eliminato &&
+        (stato.filtri.tipo === "" || c.tipo === stato.filtri.tipo),
+    )
+    .map((c) => ({ ...c, nomeMostrato: nomeCategoria(c) }))
+    .sort(
+      (x, y) =>
+        (x.tipo === y.tipo ? 0 : x.tipo === "uscita" ? -1 : 1) ||
+        x.nomeMostrato.localeCompare(y.nomeMostrato, linguaCorrente()),
+    );
+  const chiave = JSON.stringify([
+    linguaCorrente(),
+    scelte.map((c) => [c.id, c.nomeMostrato, c.colore]),
+  ]);
+  if (chiave === stato.chiaveCategorieFiltro) return;
+  stato.chiaveCategorieFiltro = chiave;
+  const contenitore = $("filtro-categorie-elenco");
+  svuota(contenitore);
+  for (const c of scelte) {
+    const casella = crea("input", {
+      attributi: { type: "checkbox", value: c.id },
+    });
+    casella.checked = stato.filtri.categorie.includes(c.id);
+    const pallino = crea("span", {
+      classe: "pallino",
+      attributi: { "aria-hidden": "true" },
+    });
+    pallino.style.backgroundColor = c.colore;
+    contenitore.append(
+      crea("label", {}, [
+        casella,
+        pallino,
+        crea("span", { testo: c.nomeMostrato }),
+      ]),
+    );
+  }
+}
+
+function cambiaFiltro(modifica) {
+  modifica(stato.filtri);
+  mostraMovimenti();
+}
+
+function azzeraFiltri() {
+  stato.filtri = filtriVuoti();
+  stato.chiaveCategorieFiltro = "";
+  $("filtro-testo").value = "";
+  $("filtro-tipo").value = "";
+  $("filtro-da").value = "";
+  $("filtro-a").value = "";
+  mostraMovimenti();
+}
+
+function preparaFiltri() {
+  $("filtro-testo").addEventListener("input", (e) =>
+    cambiaFiltro((f) => (f.testo = e.target.value)),
+  );
+  $("filtro-tipo").addEventListener("change", (e) =>
+    cambiaFiltro((f) => {
+      f.tipo = e.target.value;
+      // Le categorie dell'altro tipo non avrebbero più risultati: si tolgono.
+      f.categorie = f.categorie.filter((id) => {
+        const c = stato.categorie.find((x) => x.id === id);
+        return f.tipo === "" || c?.tipo === f.tipo;
+      });
+    }),
+  );
+  $("filtro-da").addEventListener("change", (e) =>
+    cambiaFiltro((f) => (f.da = e.target.value)),
+  );
+  $("filtro-a").addEventListener("change", (e) =>
+    cambiaFiltro((f) => (f.a = e.target.value)),
+  );
+  $("filtro-categorie-elenco").addEventListener("change", (e) =>
+    cambiaFiltro((f) => {
+      const id = e.target.value;
+      f.categorie = e.target.checked
+        ? [...f.categorie, id]
+        : f.categorie.filter((x) => x !== id);
+    }),
+  );
+  $("filtri-azzera").addEventListener("click", azzeraFiltri);
 }
 
 function mostraRiepilogo({ entrateCent, usciteCent, saldoCent }) {
@@ -296,6 +418,7 @@ export function preparaMovimenti() {
   );
   $("movimento-elimina").addEventListener("click", elimina);
   $("movimento-duplica").addEventListener("click", duplica);
+  preparaFiltri();
   for (const pulsante of $("modulo-movimento").querySelectorAll(
     "[data-tipo]",
   )) {

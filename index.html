@@ -92,7 +92,7 @@
       <!-- Movimenti -->
       <section id="schermata-movimenti" class="schermata" hidden>
         <h1 class="visivamente-nascosto" data-testo="movimenti.titolo"></h1>
-        <div class="navigatore-mese">
+        <div class="navigatore-mese" id="navigatore-mese">
           <button
             type="button"
             class="secondary outline"
@@ -111,7 +111,55 @@
             ›
           </button>
         </div>
-        <section class="riepilogo" data-testo-aria="riepilogo.titolo">
+        <details id="pannello-filtri" class="filtri">
+          <summary data-testo="filtri.titolo"></summary>
+          <label>
+            <span data-testo="filtri.cerca"></span>
+            <input
+              type="search"
+              id="filtro-testo"
+              maxlength="200"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            <span data-testo="filtri.tipo"></span>
+            <select id="filtro-tipo">
+              <option value="" data-testo="filtri.tutti"></option>
+              <option value="uscita" data-testo="filtri.uscite"></option>
+              <option value="entrata" data-testo="filtri.entrate"></option>
+            </select>
+          </label>
+          <div class="grid filtri-date">
+            <label>
+              <span data-testo="filtri.da"></span>
+              <input type="date" id="filtro-da" />
+            </label>
+            <label>
+              <span data-testo="filtri.a"></span>
+              <input type="date" id="filtro-a" />
+            </label>
+          </div>
+          <fieldset id="filtro-categorie">
+            <legend data-testo="filtri.categorie"></legend>
+            <div id="filtro-categorie-elenco" class="filtro-categorie"></div>
+          </fieldset>
+          <button
+            type="button"
+            class="secondary outline"
+            id="filtri-azzera"
+            data-testo="filtri.azzera"
+          ></button>
+        </details>
+        <p id="risultati-filtri" class="risultati-filtri" role="status" hidden>
+          <span id="risultati-numero"></span>
+          <strong id="risultati-totale" class="importo"></strong>
+        </p>
+        <section
+          class="riepilogo"
+          id="riepilogo-mese"
+          data-testo-aria="riepilogo.titolo"
+        >
           <div>
             <small data-testo="riepilogo.entrate"></small
             ><span id="riepilogo-entrate" class="importo entrata"></span>

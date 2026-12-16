@@ -556,3 +556,40 @@ dialog article {
   max-width: 46rem;
   padding-block: 2rem;
 }
+
+/* ---------------------------------------------------------------- filtri (fase 7) */
+
+.filtri {
+  margin-bottom: 1rem;
+}
+
+.filtri > summary {
+  font-weight: 600;
+}
+
+.filtro-categorie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.filtro-categorie label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.filtro-categorie input {
+  margin: 0;
+}
+
+.risultati-filtri {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--colore-bordo);
+  border-radius: var(--pico-border-radius);
+}
