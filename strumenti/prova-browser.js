@@ -75,6 +75,23 @@ async function aggiungi({
 }
 
 const sessione = await avviaChrome();
+// Se qualcosa si rompe a metà (anche fuori da una prova), Chrome va chiuso comunque.
+// Se anche la chiusura fallisce si esce subito, senza richiamare di nuovo questo gestore.
+let inChiusura = false;
+async function chiudiPerErrore(errore) {
+  console.error(errore);
+  if (inChiusura) process.exit(1);
+  inChiusura = true;
+  try {
+    await sessione.chiudiTutto();
+  } catch (altro) {
+    console.error(altro);
+  }
+  process.exit(1);
+}
+for (const evento of ["uncaughtException", "unhandledRejection"]) {
+  process.on(evento, chiudiPerErrore);
+}
 await sessione.osserva();
 await sessione.dimensioni(360, 780, true);
 await sessione.vai(indirizzo);
@@ -360,7 +377,7 @@ await prova("CA-3.7 l'ultima categoria di un tipo non si elimina", () =>
       if (c.tipo === "entrata" && c.id !== "stipendio" && !c.eliminato) await s.eliminaCategoria(c.id);
     }
     let rifiutato = false;
-    try { await s.eliminaCategoria("stipendio"); } catch { rifiutato = true; }
+    try { await s.eliminaCategoria("stipendio"); } catch (e) { rifiutato = e.dettagli?.includes("categoria.ultima") === true; }
     location.hash = "#impostazioni"; await __.pausa(200); location.hash = "#categorie"; await __.pausa(400);
     [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Stipendio").click(); await __.pausa();
     __.clic("#categoria-elimina"); await __.pausa(300);
@@ -424,6 +441,23 @@ await prova(
     __.el("#dialogo-movimento").dispatchEvent(new Event("cancel", { cancelable: true })); await __.pausa(400);
     const chiusoEsc = !__.el("#dialogo-movimento").open;
     return chiusoIndietro && chiusoEsc && (await s.elencaMovimenti()).length === prima;
+  })()`),
+);
+
+await prova("un doppio clic su Salva crea un solo movimento", () =>
+  v(`(async () => {
+    const s = await __.storage();
+    location.hash = "#movimenti"; await __.pausa(300);
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.clic('#modulo-movimento [data-tipo="uscita"]');
+    __.scrivi("#campo-importo", "1,23");
+    __.scrivi("#campo-categoria", "altro-uscita");
+    __.scrivi("#campo-descrizione", "doppio-clic");
+    __.clic("#movimento-salva"); __.clic("#movimento-salva"); await __.pausa(600);
+    const creati = (await s.elencaMovimenti()).filter((m) => m.descrizione === "doppio-clic");
+    for (const m of creati) await s.eliminaMovimento(m.id);
+    location.hash = "#impostazioni"; await __.pausa(200); location.hash = "#movimenti"; await __.pausa(300);
+    return creati.length === 1 ? true : creati.length;
   })()`),
 );
 

@@ -73,7 +73,13 @@ function creaVoce(c) {
 // ---------------------------------------------------------------- modulo
 
 async function apriModulo(categoria, tipo) {
-  stato.categorie = await storage.elencaCategorie();
+  try {
+    stato.categorie = await storage.elencaCategorie();
+  } catch (errore) {
+    console.error(errore);
+    mostraAvviso(t("errore.lettura"));
+    return;
+  }
   stato.inModifica = categoria;
   stato.tipo = categoria ? categoria.tipo : tipo;
   stato.colore = categoria ? categoria.colore : TAVOLOZZA[0];
@@ -160,7 +166,13 @@ async function salva(evento) {
 
 async function preparaEliminazione() {
   const categoria = stato.inModifica;
-  stato.movimenti = await storage.elencaMovimenti();
+  try {
+    stato.movimenti = await storage.elencaMovimenti();
+  } catch (errore) {
+    console.error(errore);
+    mostraAvviso(t("errore.lettura"));
+    return;
+  }
   const usi = contaUsi(categoria.id, stato.movimenti);
   const ultima = eUltimaDelTipo(categoria, stato.categorie);
   const testo = $("elimina-categoria-testo");

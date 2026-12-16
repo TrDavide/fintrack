@@ -48,12 +48,15 @@ export async function elencaMovimenti() {
   return db.movimenti.toArray();
 }
 
+/** Controllo e scrittura nella stessa transazione: la categoria non può sparire nel mezzo. */
 async function salvaMovimentoValidato(m) {
-  const categorie = await db.categorie.toArray();
-  const errori = erroriMovimento(m, categorie, oggi());
-  if (errori.length > 0) throw new ErroreDati(errori);
-  await db.movimenti.put(m);
-  return m;
+  return db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const categorie = await db.categorie.toArray();
+    const errori = erroriMovimento(m, categorie, oggi());
+    if (errori.length > 0) throw new ErroreDati(errori);
+    await db.movimenti.put(m);
+    return m;
+  });
 }
 
 /** `dati`: { tipo, importoCent, data, categoriaId, descrizione }. */
@@ -75,24 +78,28 @@ export async function aggiungiMovimento(dati) {
 
 /** Aggiorna i campi modificabili di un movimento esistente. */
 export async function aggiornaMovimento(m) {
-  const esistente = await db.movimenti.get(m.id);
-  if (!esistente) throw new ErroreDati(["movimento.inesistente"]);
-  const aggiornato = {
-    ...esistente,
-    data: m.data,
-    tipo: m.tipo,
-    importoCent: m.importoCent,
-    categoriaId: m.categoriaId,
-    descrizione: m.descrizione,
-    aggiornatoIl: adesso(),
-  };
-  return salvaMovimentoValidato(aggiornato);
+  return db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const esistente = await db.movimenti.get(m.id);
+    if (!esistente) throw new ErroreDati(["movimento.inesistente"]);
+    const aggiornato = {
+      ...esistente,
+      data: m.data,
+      tipo: m.tipo,
+      importoCent: m.importoCent,
+      categoriaId: m.categoriaId,
+      descrizione: m.descrizione,
+      aggiornatoIl: adesso(),
+    };
+    return salvaMovimentoValidato(aggiornato);
+  });
 }
 
 async function impostaEliminato(tabella, id, eliminato) {
-  const esistente = await tabella.get(id);
-  if (!esistente) throw new ErroreDati(["record.inesistente"]);
-  await tabella.update(id, { eliminato, aggiornatoIl: adesso() });
+  await db.transaction("rw", tabella, async () => {
+    const esistente = await tabella.get(id);
+    if (!esistente) throw new ErroreDati(["record.inesistente"]);
+    await tabella.update(id, { eliminato, aggiornatoIl: adesso() });
+  });
 }
 
 /** Eliminazione logica. */
@@ -190,11 +197,12 @@ export async function spostaEdEliminaCategoria(daId, aId) {
 
 /** Tutti i dati nel formato di backup e di Drive. */
 export async function esportaTutto() {
-  const [categorie, movimenti] = await Promise.all([
-    db.categorie.toArray(),
-    db.movimenti.toArray(),
-  ]);
-  return { versione: VERSIONE_FORMATO, categorie, movimenti };
+  // Una sola transazione di lettura: categorie e movimenti dello stesso momento.
+  return db.transaction("r", db.categorie, db.movimenti, async () => {
+    const categorie = await db.categorie.toArray();
+    const movimenti = await db.movimenti.toArray();
+    return { versione: VERSIONE_FORMATO, categorie, movimenti };
+  });
 }
 
 /** Sostituisce tutti i dati. `dati` deve essere già stato validato. */

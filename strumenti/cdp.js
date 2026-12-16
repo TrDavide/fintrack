@@ -145,18 +145,25 @@ class Sessione {
     });
   }
 
-  async vai(url) {
+  /** Invia un comando di navigazione e aspetta il caricamento della pagina. */
+  async naviga(metodo, parametri) {
     const caricata = this.attendiCaricamento();
-    await this.invia("Page.navigate", { url });
+    try {
+      await this.invia(metodo, parametri);
+    } catch (errore) {
+      caricata.catch(() => {}); // il caricamento non arriverà: niente errore non gestito dopo
+      throw errore;
+    }
     await caricata;
     await attesa(400);
   }
 
-  async ricarica() {
-    const caricata = this.attendiCaricamento();
-    await this.invia("Page.reload");
-    await caricata;
-    await attesa(400);
+  vai(url) {
+    return this.naviga("Page.navigate", { url });
+  }
+
+  ricarica() {
+    return this.naviga("Page.reload");
   }
 
   /** Esegue `espressione` nella pagina (può contenere await) e ne restituisce il valore. */
@@ -181,8 +188,10 @@ class Sessione {
     const risultato = await this.invia("Runtime.evaluate", {
       expression: codice,
     });
-    if (risultato.exceptionDetails)
-      throw new Error(risultato.exceptionDetails.text);
+    if (risultato.exceptionDetails) {
+      const dettagli = risultato.exceptionDetails;
+      throw new Error(dettagli.exception?.description ?? dettagli.text);
+    }
   }
 
   async dimensioni(larghezza, altezza, telefono) {
