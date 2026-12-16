@@ -7,6 +7,7 @@ import { mostraMovimenti, preparaMovimenti } from "./ui-movimenti.js";
 import { mostraCategorie, preparaCategorie } from "./ui-categorie.js";
 import { mostraStatistiche, preparaStatistiche } from "./ui-statistiche.js";
 import { preparaBackup } from "./ui-backup.js";
+import { preparaSincronizzazione } from "./ui-sincronizzazione.js";
 import {
   benvenutoVisto,
   caricaLingua,
@@ -88,6 +89,7 @@ async function avvia() {
     if (schermataAttuale && schermataAttuale !== "benvenuto")
       SCHERMATE[schermataAttuale]();
   });
+  await preparaSincronizzazione();
   await seguiIndirizzo();
 }
 

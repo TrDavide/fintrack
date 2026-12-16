@@ -21,6 +21,7 @@ import {
   segnalaCambiamento,
   svuota,
 } from "./ui.js";
+import { googleCollegato, importaOvunque } from "./ui-sincronizzazione.js";
 
 const GIORNI_PROMEMORIA = 30;
 const GIORNI_RINVIO = 7;
@@ -35,7 +36,7 @@ export async function esportaBackup() {
   scarica(nomeFileBackup(oggi()), contenutoBackup(dati), "application/json");
   await storage.salvaImpostazione("ultimoExport", oggi());
   mostraAvviso(t("backup.esportato"));
-  segnalaCambiamento();
+  segnalaCambiamento("interfaccia");
 }
 
 async function esportaCsv() {
@@ -115,6 +116,26 @@ async function importa(file) {
     return importa(file);
   }
   if (scelta !== "sostituisci") return;
+  if (googleCollegato()) {
+    // Con Google collegato la sostituzione vale anche per Drive e gli altri dispositivi.
+    const ovunque = await chiedi({
+      titolo: t("backup.ovunque-titolo"),
+      testo: t("backup.ovunque-testo"),
+      pulsanti: [
+        { testo: t("modulo.annulla"), valore: null, classe: "secondary" },
+        {
+          testo: t("backup.sostituisci-ovunque"),
+          valore: "ovunque",
+          classe: "pericolo",
+        },
+      ],
+    });
+    if (ovunque !== "ovunque") return;
+    if (!(await importaOvunque(risultato.dati))) return;
+    mostraAvviso(t("backup.importato"));
+    segnalaCambiamento("sincronizzazione");
+    return;
+  }
   await storage.sostituisciTutto(risultato.dati);
   mostraAvviso(t("backup.importato"));
   segnalaCambiamento();
@@ -143,6 +164,9 @@ export async function mostraInfoBackup() {
 /** Vero se va mostrato il promemoria del backup (CA-7.6). */
 export async function serveIlPromemoria(movimenti) {
   if (!movimenti.some((m) => !m.eliminato)) return false;
+  // Con Google collegato i dati sono già anche su Drive (SPEC §4.7).
+  if ((await storage.leggiImpostazione("googleCollegato")) === true)
+    return false;
   const rinviatoFino = await storage.leggiImpostazione(
     "promemoriaRinviatoFino",
   );

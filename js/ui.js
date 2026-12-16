@@ -39,9 +39,15 @@ export function applicaTesti(radice = document) {
   }
 }
 
-/** Avvisa gli altri moduli che i dati sono cambiati. */
-export function segnalaCambiamento() {
-  document.dispatchEvent(new CustomEvent("dati-cambiati"));
+/**
+ * Avvisa gli altri moduli che i dati sono cambiati, così le schermate si aggiornano.
+ * `origine`: "utente" (movimenti, categorie, import: vanno sincronizzati),
+ * "sincronizzazione" (dati arrivati da Drive) o "interfaccia" (lingua, preferenze).
+ */
+export function segnalaCambiamento(origine = "utente") {
+  document.dispatchEvent(
+    new CustomEvent("dati-cambiati", { detail: { origine } }),
+  );
 }
 
 // ---------------------------------------------------------------- errori dei campi

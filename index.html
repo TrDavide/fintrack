@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
@@ -322,6 +322,39 @@
               data-testo="impostazioni.lingua-aiuto"
             ></small>
           </label>
+        </article>
+        <article id="sezione-google">
+          <h2 data-testo="google.titolo"></h2>
+          <p data-testo="google.spiegazione"></p>
+          <p
+            id="google-non-configurato"
+            data-testo="google.non-configurato"
+            hidden
+          ></p>
+          <div id="google-scollegato" hidden>
+            <button
+              type="button"
+              id="google-accedi"
+              data-testo="google.accedi"
+            ></button>
+          </div>
+          <div id="google-collegato" hidden>
+            <p><strong id="google-account"></strong></p>
+            <div class="azioni-backup">
+              <button
+                type="button"
+                id="google-sincronizza"
+                data-testo="google.sincronizza"
+              ></button>
+              <button
+                type="button"
+                class="secondary outline"
+                id="google-esci"
+                data-testo="google.esci"
+              ></button>
+            </div>
+          </div>
+          <p><small id="google-stato" role="status"></small></p>
         </article>
         <article>
           <h2 data-testo="backup.titolo"></h2>

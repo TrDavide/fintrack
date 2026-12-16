@@ -178,6 +178,10 @@ const TESTI = {
     "backup.conta.other": "{n} movimenti",
     "backup.esporta-prima": "Esporta prima",
     "backup.sostituisci": "Sostituisci",
+    "backup.ovunque-titolo": "Sostituire anche su Google Drive?",
+    "backup.ovunque-testo":
+      "Sei collegato a Google: i dati del file sostituiranno anche quelli sul tuo Google Drive e, alla prossima sincronizzazione, quelli degli altri dispositivi. Tutto ciò che non è nel file verrà eliminato ovunque.",
+    "backup.sostituisci-ovunque": "Sostituisci ovunque",
     "backup.errori-titolo": "Il file non è stato importato:",
     "backup.altri-errori": "… e altri {n} errori.",
     "import.dove.file": "File",
@@ -202,6 +206,61 @@ const TESTI = {
       "È da un po' che non salvi una copia dei tuoi dati. Se il browser li cancella, un backup ti permette di recuperarli.",
     "promemoria.esporta": "Esporta ora",
     "promemoria.dopo": "Più tardi",
+    "google.titolo": "Sincronizzazione con Google Drive",
+    "google.spiegazione":
+      "Facoltativa: accedendo con Google ritrovi gli stessi dati su tutti i tuoi dispositivi. Vengono salvati nel tuo Google Drive, in una cartella nascosta che solo questa app può leggere.",
+    "google.non-configurato":
+      "L'accesso con Google non è ancora disponibile in questa versione dell'app.",
+    "google.accedi": "Accedi con Google",
+    "google.sincronizza": "Sincronizza ora",
+    "google.esci": "Esci",
+    "google.account": "Collegato come {email}",
+    "google.account-senza-email": "Collegato a Google Drive",
+    "google.stato.mai": "Non ancora sincronizzato.",
+    "google.stato.ok": "Ultima sincronizzazione: {quando}.",
+    "google.stato.in-corso": "Sincronizzazione in corso…",
+    "google.stato.offline":
+      "Sei offline: i dati si sincronizzeranno al ritorno della connessione.",
+    "google.stato.serve-accesso":
+      "Premi «Sincronizza ora» per ricollegarti a Google.",
+    "google.errore.token":
+      "Google ha chiesto un nuovo accesso: premi «Sincronizza ora».",
+    "google.errore.rete":
+      "Sincronizzazione non riuscita: controlla la connessione.",
+    "google.errore.drive":
+      "Sincronizzazione non riuscita: Google Drive ha risposto con un errore. Riprova più tardi.",
+    "google.errore.file-non-valido":
+      "Il file su Google Drive non è valido: non è stato usato e i dati di questo dispositivo sono invariati.",
+    "google.errore.conflitto":
+      "Un altro dispositivo sta sincronizzando: riprova tra poco.",
+    "google.errore.dati":
+      "Sincronizzazione non riuscita: l'unione ha prodotto dati non validi. I dati di questo dispositivo sono invariati.",
+    "google.errore.accesso": "Accesso con Google non riuscito o annullato.",
+    "google.errore.script":
+      "Non riesco a contattare Google. Controlla la connessione e riprova.",
+    "google.errore.permesso":
+      "Senza il permesso per la cartella dell'app la sincronizzazione non può funzionare.",
+    "google.avviso-apertura": "Tocca per sincronizzare con Google Drive",
+    "google.sincronizzato": "Dati sincronizzati",
+    "google.riepilogo-titolo": "Unire i dati?",
+    "google.riepilogo-testo":
+      "Su questo dispositivo: {locali}. Sul tuo Google Drive: {remoti}. Verranno uniti, nessun dato viene cancellato.",
+    "google.unisci": "Unisci",
+    "google.scarica-backup": "Scarica prima un backup",
+    "google.account-diverso-titolo": "Account Google diverso",
+    "google.account-diverso-testo":
+      "I dati di questo dispositivo ({locali}) sono stati sincronizzati con un altro account Google. Vuoi unirli a quelli di questo account o cancellarli prima?",
+    "google.cancella-prima": "Cancella prima",
+    "google.esci-titolo": "Uscire da Google?",
+    "google.esci-testo":
+      "Vuoi lasciare i dati su questo dispositivo? I dati sul tuo Google Drive non vengono toccati.",
+    "google.lascia": "Lascia",
+    "google.cancella-dispositivo": "Cancella da questo dispositivo",
+    "google.uscito": "Sei uscito da Google",
+    "google.import-offline":
+      "Sei offline: con Google collegato l'import si può fare solo con la connessione.",
+    "google.errore.account":
+      "Hai scelto un account Google diverso da quello collegato: operazione annullata. Premi «Sincronizza ora».",
     "privacy.titolo": "Privacy",
     "privacy.testo":
       "I tuoi dati restano nel browser e, se accedi con Google, nel tuo Google Drive. Noi non li vediamo.",
@@ -404,6 +463,10 @@ const TESTI = {
     "backup.conta.other": "{n} transactions",
     "backup.esporta-prima": "Export first",
     "backup.sostituisci": "Replace",
+    "backup.ovunque-titolo": "Replace on Google Drive too?",
+    "backup.ovunque-testo":
+      "You are connected to Google: the file's data will also replace the data on your Google Drive and, at the next sync, on your other devices. Everything that is not in the file will be deleted everywhere.",
+    "backup.sostituisci-ovunque": "Replace everywhere",
     "backup.errori-titolo": "The file was not imported:",
     "backup.altri-errori": "… and {n} more errors.",
     "import.dove.file": "File",
@@ -428,6 +491,59 @@ const TESTI = {
       "You haven't saved a copy of your data for a while. If the browser deletes it, a backup lets you recover it.",
     "promemoria.esporta": "Export now",
     "promemoria.dopo": "Later",
+    "google.titolo": "Google Drive sync",
+    "google.spiegazione":
+      "Optional: sign in with Google to see the same data on all your devices. It is saved in your Google Drive, in a hidden folder that only this app can read.",
+    "google.non-configurato":
+      "Signing in with Google is not available yet in this version of the app.",
+    "google.accedi": "Sign in with Google",
+    "google.sincronizza": "Sync now",
+    "google.esci": "Sign out",
+    "google.account": "Signed in as {email}",
+    "google.account-senza-email": "Connected to Google Drive",
+    "google.stato.mai": "Not synced yet.",
+    "google.stato.ok": "Last sync: {quando}.",
+    "google.stato.in-corso": "Syncing…",
+    "google.stato.offline":
+      "You are offline: your data will sync when the connection is back.",
+    "google.stato.serve-accesso": "Press “Sync now” to reconnect to Google.",
+    "google.errore.token":
+      "Google asked you to sign in again: press “Sync now”.",
+    "google.errore.rete": "Sync failed: check your connection.",
+    "google.errore.drive":
+      "Sync failed: Google Drive returned an error. Please try again later.",
+    "google.errore.file-non-valido":
+      "The file on Google Drive is not valid: it was not used and the data on this device is unchanged.",
+    "google.errore.conflitto":
+      "Another device is syncing: please try again in a moment.",
+    "google.errore.dati":
+      "Sync failed: merging produced invalid data. The data on this device is unchanged.",
+    "google.errore.accesso": "Google sign-in failed or was cancelled.",
+    "google.errore.script":
+      "Cannot reach Google. Check your connection and try again.",
+    "google.errore.permesso":
+      "Sync cannot work without permission for the app's folder.",
+    "google.avviso-apertura": "Tap to sync with Google Drive",
+    "google.sincronizzato": "Data synced",
+    "google.riepilogo-titolo": "Merge your data?",
+    "google.riepilogo-testo":
+      "On this device: {locali}. On your Google Drive: {remoti}. They will be merged; no data will be deleted.",
+    "google.unisci": "Merge",
+    "google.scarica-backup": "Download a backup first",
+    "google.account-diverso-titolo": "Different Google account",
+    "google.account-diverso-testo":
+      "The data on this device ({locali}) was synced with another Google account. Do you want to merge it with this account's data or delete it first?",
+    "google.cancella-prima": "Delete first",
+    "google.esci-titolo": "Sign out of Google?",
+    "google.esci-testo":
+      "Do you want to keep the data on this device? The data on your Google Drive is not touched.",
+    "google.lascia": "Keep",
+    "google.cancella-dispositivo": "Delete from this device",
+    "google.uscito": "You signed out of Google",
+    "google.import-offline":
+      "You are offline: while connected to Google, importing needs a connection.",
+    "google.errore.account":
+      "You chose a different Google account from the connected one: cancelled. Press “Sync now”.",
     "privacy.titolo": "Privacy",
     "privacy.testo":
       "Your data stays in the browser and, if you sign in with Google, in your Google Drive. We never see it.",
@@ -572,6 +688,17 @@ export function etichettaBreve(chiave, per) {
       .replace(".", "");
   }
   return chiave;
+}
+
+/** Timestamp ISO → "16/12/2026, 18:03" nell'ora locale del dispositivo. */
+export function formattaDataOra(timestamp) {
+  return new Intl.DateTimeFormat(LOCALE[lingua], {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(timestamp));
 }
 
 /** "2026-12-14" → "14/12" (inizio di una settimana sull'asse). */
