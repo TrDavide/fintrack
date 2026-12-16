@@ -643,6 +643,101 @@ await prova("CA-11.3 riaprendo l'app i filtri sono azzerati", async () => {
   return (r.testo === "" && r.navigatore && !r.risultati) || r;
 });
 
+// ---------------------------------------------------------------- budget (fase 7)
+
+async function budget(azioni = "") {
+  return v(`(async () => {
+    location.hash = "#statistiche"; await __.pausa(300);
+    ${azioni}
+    await __.pausa(400);
+    return {
+      visibile: __.visibile("#blocco-budget"),
+      superati: __.visibile("#budget-superati") ? __.testo("#budget-superati") : "",
+      voci: [...document.querySelectorAll("#elenco-budget li")].map((li) => ({
+        testo: li.textContent.replace(/\\s+/g, " ").trim(),
+        superato: li.classList.contains("superato"),
+        valore: Number(li.querySelector("progress").value),
+        max: Number(li.querySelector("progress").max),
+      })),
+    };
+  })()`);
+}
+
+await prova(
+  "CA-11.4 budget del mese nelle statistiche: speso, barra e superamento",
+  async () => {
+    const r = await budget(
+      `__.clic('[data-periodo="mese"]'); __.clic('[data-vista="uscita"]');`,
+    );
+    const [primo] = r.voci;
+    const spesa = r.voci.find((x) => x.testo.includes("Spesa alimentare"));
+    return (
+      (r.visibile &&
+        r.voci.length === 3 &&
+        r.superati === "1 budget superato" &&
+        primo.testo.includes("Ristoranti") &&
+        primo.superato &&
+        primo.valore === primo.max &&
+        spesa.testo.includes("116,00 € di 400,00 €") &&
+        spesa.testo.includes("29% · restano 284,00 €") &&
+        !spesa.superato) ||
+      r
+    );
+  },
+);
+await foto("18-budget");
+
+await prova(
+  "il budget non compare con le entrate o con il periodo Anno",
+  async () => {
+    const entrate = await budget(`__.clic('[data-vista="entrata"]');`);
+    const anno = await budget(
+      `__.clic('[data-vista="uscita"]'); __.clic('[data-periodo="anno"]');`,
+    );
+    await budget(`__.clic('[data-periodo="mese"]');`);
+    return (!entrate.visibile && !anno.visibile) || { entrate, anno };
+  },
+);
+
+await prova(
+  "budget nel modulo della categoria: errore, modifica e rimozione",
+  async () => {
+    const r = await v(`(async () => {
+    const apri = async (nome) => {
+      location.hash = "#categorie"; await __.pausa(300);
+      [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent.includes(nome)).click();
+      await __.pausa(300);
+    };
+    await apri("Spesa alimentare");
+    const iniziale = __.el("#campo-budget").value;
+    __.scrivi("#campo-budget", "abc");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(300);
+    const errore = __.testo("#errore-budget");
+    __.scrivi("#campo-budget", "350");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
+    const elenco = __.testo("#categorie-uscita").replace(/\\s+/g, " ");
+    await apri("Svago");
+    __.scrivi("#campo-budget", "");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
+    const s = await __.storage();
+    const cat = Object.fromEntries((await s.elencaCategorie()).map((c) => [c.id, c.budgetMensileCent]));
+    await apri("Stipendio");
+    const nascostoEntrate = !__.visibile("#campo-budget");
+    __.clic("#categoria-annulla"); await __.pausa(300);
+    return { iniziale, errore, elenco: elenco.includes("Budget 350,00 € al mese"), spesa: cat.spesa, svago: cat.svago, nascostoEntrate };
+  })()`);
+    return (
+      (r.iniziale === "400,00" &&
+        r.errore !== "" &&
+        r.elenco &&
+        r.spesa === 35000 &&
+        r.svago === null &&
+        r.nascostoEntrate) ||
+      r
+    );
+  },
+);
+
 // ---------------------------------------------------------------- backup (fase 3)
 
 const cartellaDownload = mkdtempSync(join(tmpdir(), "bilancio-download-"));
@@ -788,6 +883,24 @@ await prova(
     return (await (await __.storage()).elencaMovimenti()).length;
   })()`);
     return r === 5 ? true : r;
+  },
+);
+
+await prova(
+  "CA-11.5 un backup della versione 1 (senza budget) si importa ancora",
+  async () => {
+    const vecchio = JSON.parse(ridotto);
+    vecchio.versione = 1;
+    for (const c of vecchio.categorie) delete c.budgetMensileCent;
+    await importaFile("versione-1.json", JSON.stringify(vecchio));
+    const r = await v(`(async () => {
+    const aperto = __.el("#dialogo-conferma").open;
+    if (aperto) [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600);
+    const s = await __.storage();
+    return { aperto, movimenti: (await s.elencaMovimenti()).length, budget: (await s.elencaCategorie()).every((c) => c.budgetMensileCent === null) };
+  })()`);
+    return (r.aperto && r.movimenti === 5 && r.budget) || r;
   },
 );
 

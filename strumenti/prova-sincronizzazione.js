@@ -456,6 +456,44 @@ await prova(
   },
 );
 
+await prova(
+  "il budget di una categoria arriva sull'altro dispositivo",
+  async () => {
+    await pc.v(`(async () => {
+    const s = await __.storage();
+    const spesa = (await s.elencaCategorie()).find((c) => c.id === "spesa");
+    await s.salvaCategoria({ id: "spesa", colore: spesa.colore, budgetMensileCent: 30000 });
+    return true;
+  })()`);
+    await pc.v(`__.sincronizza()`);
+    await telefono.v(`__.sincronizza()`);
+    const budget = await telefono.v(
+      `(async () => (await (await __.storage()).elencaCategorie()).find((c) => c.id === "spesa").budgetMensileCent)()`,
+    );
+    return budget === 30000 || budget;
+  },
+);
+
+await prova(
+  "un file su Drive della versione 1 (senza budget) viene accettato",
+  async () => {
+    const [file] = fileDi("A");
+    const vecchio = JSON.parse(file.contenuto);
+    vecchio.versione = 1;
+    for (const c of vecchio.categorie) delete c.budgetMensileCent;
+    file.contenuto = JSON.stringify(vecchio);
+    file.versione++;
+    const stato = await telefono.v(`__.sincronizza()`);
+    const conta = await telefono.v(`__.conta()`);
+    return (
+      (stato.startsWith("Ultima sincronizzazione") && conta > 0) || {
+        stato,
+        conta,
+      }
+    );
+  },
+);
+
 await prova("sincronizzazione automatica dopo un salvataggio", async () => {
   await aggiungi(pc, { importo: "7", descrizione: "Giornale" });
   await attesa(3000);
