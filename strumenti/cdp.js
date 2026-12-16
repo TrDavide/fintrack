@@ -195,6 +195,11 @@ class Sessione {
   }
 
   async dimensioni(larghezza, altezza, telefono) {
+    this.misure = { larghezza, altezza, telefono };
+    await this.impostaMisure(larghezza, altezza, telefono);
+  }
+
+  async impostaMisure(larghezza, altezza, telefono) {
     await this.invia("Emulation.setDeviceMetricsOverride", {
       width: larghezza,
       height: altezza,
@@ -211,10 +216,40 @@ class Sessione {
     });
   }
 
-  async screenshot() {
-    const { data } = await this.invia("Page.captureScreenshot", {
-      format: "png",
-    });
+  /** Screenshot della finestra, o dell'intera pagina con `intera = true`. */
+  async screenshot(intera = false) {
+    if (!intera) {
+      const { data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      });
+      return Buffer.from(data, "base64");
+    }
+    // Si allunga temporaneamente la finestra fino all'altezza del contenuto,
+    // poi si torna sempre alle misure impostate con `dimensioni` (anche se la foto fallisce).
+    const { cssContentSize, cssLayoutViewport } = await this.invia(
+      "Page.getLayoutMetrics",
+    );
+    this.misure ??= {
+      larghezza: cssLayoutViewport.clientWidth,
+      altezza: cssLayoutViewport.clientHeight,
+      telefono: false,
+    };
+    let data;
+    try {
+      await this.impostaMisure(
+        this.misure.larghezza,
+        Math.ceil(cssContentSize.height),
+        this.misure.telefono,
+      );
+      await attesa(400);
+      ({ data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      }));
+    } finally {
+      const { larghezza, altezza, telefono } = this.misure;
+      await this.impostaMisure(larghezza, altezza, telefono);
+      await attesa(200);
+    }
     return Buffer.from(data, "base64");
   }
 }

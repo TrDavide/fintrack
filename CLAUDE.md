@@ -20,7 +20,7 @@ definitivi sono una domanda aperta di `SPEC.md` (§8).
 
 ## Stato del progetto
 
-Fase attuale: **1 — prototipo**.
+Fase attuale: **2 — statistiche e grafici**.
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -39,8 +39,11 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
   Nessun framework, nessun build step.
 - IndexedDB tramite Dexie.js v4 per i dati nel browser.
 - Pico CSS v2 per lo stile; `css/style.css` solo per le aggiunte.
-- Chart.js v4 per i grafici.
-- Day.js con il plugin `isoWeek` (settimane da lunedì a domenica).
+- Chart.js v4 per i grafici, nella versione `chart.umd.min.js` caricata come script classico
+  (`<script src defer>`): la versione a moduli importa `@kurkle/color` per nome e senza build
+  non si carica. Solo `charts.js` usa `window.Chart`.
+- Niente libreria per le date (Day.js tolto il 16/12/2026: la sua versione a moduli non si carica
+  senza build). Settimane ISO da lunedì a domenica, mesi e periodi sono funzioni pure in `stats.js`.
 - Importi formattati con `Intl.NumberFormat` in `it-IT` o `en-GB` secondo la lingua, sempre in euro
   (`style: 'currency', currency: 'EUR', useGrouping: 'always'`). Tutto in `js/testi.js`.
 - Fase 5: Google Identity Services (token model, `google.accounts.oauth2.initTokenClient`)
@@ -74,6 +77,7 @@ bilancio-app/
 │   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
 │   ├── ui-categorie.js    # schermata Categorie
+│   ├── ui-statistiche.js  # schermata Statistiche
 │   └── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
 ├── vendor/            # librerie esterne copiate in locale
 ├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
@@ -180,6 +184,9 @@ Regole:
   Chiavi: giorno `AAAA-MM-GG`, settimana ISO `AAAA-Www`, mese `AAAA-MM`, anno `AAAA`,
   categoria `categoriaId`. Prima si filtra il periodo, poi si raggruppa.
 - Saldo = entrate − uscite. Tutti i calcoli in centesimi.
+- Le date restano stringhe `AAAA-MM-GG`; per contare i giorni si usa `Date` in UTC, mai l'ora
+  locale, così il fuso orario non sposta le date.
+- Ogni grafico ha accanto la tabella con gli stessi valori (accessibilità).
 - `stats.js`, `model.js` e `merge.js` contengono solo funzioni pure (niente DOM, niente
   storage, niente rete), così si possono testare in isolamento.
 

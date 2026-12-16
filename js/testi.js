@@ -127,7 +127,36 @@ const TESTI = {
     "colore.12": "Grigio",
 
     "statistiche.titolo": "Statistiche",
-    "statistiche.presto": "Le statistiche arrivano nella prossima versione.",
+    "statistiche.periodo": "Periodo",
+    "statistiche.vista": "Cosa mostrare",
+    "statistiche.precedente": "Periodo precedente",
+    "statistiche.successivo": "Periodo successivo",
+    "statistiche.dal": "Dal",
+    "statistiche.al": "Al",
+    "statistiche.ultimi-3": "Ultimi 3 mesi",
+    "statistiche.ultimi-12": "Ultimi 12 mesi",
+    "statistiche.errore-periodo":
+      "La data di fine deve essere uguale o successiva a quella di inizio.",
+    "statistiche.vuoto": "Nessun movimento in questo periodo",
+    "statistiche.andamento": "Andamento nel tempo",
+    "statistiche.ripartizione": "Per categoria",
+    "statistiche.totali": "Totali",
+    "statistiche.descrizione-andamento":
+      "Grafico a barre dell'andamento: i valori sono nella tabella Totali.",
+    "statistiche.descrizione-ripartizione":
+      "Grafico a barre per categoria: i valori sono nella tabella Totali.",
+    "tabella.categoria": "Categoria",
+    "tabella.totale": "Totale",
+    "tabella.percentuale": "%",
+    "tabella.numero": "Movimenti",
+    "tabella.voce": "Voce",
+    "tabella.importo": "Importo",
+    "tabella.totale-riga": "Totale",
+    "periodo.giorno": "Giorno",
+    "periodo.settimana": "Settimana",
+    "periodo.mese": "Mese",
+    "periodo.anno": "Anno",
+    "periodo.personalizzato": "Personalizzato",
 
     "impostazioni.titolo": "Impostazioni",
     "impostazioni.lingua-aiuto": "La scelta vale solo su questo dispositivo.",
@@ -266,7 +295,36 @@ const TESTI = {
     "colore.12": "Grey",
 
     "statistiche.titolo": "Statistics",
-    "statistiche.presto": "Statistics are coming in the next version.",
+    "statistiche.periodo": "Period",
+    "statistiche.vista": "What to show",
+    "statistiche.precedente": "Previous period",
+    "statistiche.successivo": "Next period",
+    "statistiche.dal": "From",
+    "statistiche.al": "To",
+    "statistiche.ultimi-3": "Last 3 months",
+    "statistiche.ultimi-12": "Last 12 months",
+    "statistiche.errore-periodo":
+      "The end date must be the same as or after the start date.",
+    "statistiche.vuoto": "No transactions in this period",
+    "statistiche.andamento": "Over time",
+    "statistiche.ripartizione": "By category",
+    "statistiche.totali": "Totals",
+    "statistiche.descrizione-andamento":
+      "Bar chart over time: the values are in the Totals table.",
+    "statistiche.descrizione-ripartizione":
+      "Bar chart by category: the values are in the Totals table.",
+    "tabella.categoria": "Category",
+    "tabella.totale": "Total",
+    "tabella.percentuale": "%",
+    "tabella.numero": "Transactions",
+    "tabella.voce": "Item",
+    "tabella.importo": "Amount",
+    "tabella.totale-riga": "Total",
+    "periodo.giorno": "Day",
+    "periodo.settimana": "Week",
+    "periodo.mese": "Month",
+    "periodo.anno": "Year",
+    "periodo.personalizzato": "Custom",
 
     "impostazioni.titolo": "Settings",
     "impostazioni.lingua-aiuto": "This choice applies to this device only.",
@@ -374,6 +432,35 @@ export function formattaGiorno(data) {
   const valore = (tipo) =>
     (parti.find((p) => p.type === tipo)?.value ?? "").replace(".", "");
   return `${valore("weekday")} ${valore("day")} ${valore("month")}`;
+}
+
+/** 12.5 → "12,5%" (it) o "12.5%" (en). */
+export function formattaPercentuale(valore) {
+  return (
+    new Intl.NumberFormat(LOCALE[lingua], {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(valore) + "%"
+  );
+}
+
+/** Etichetta breve per l'asse del tempo: giorno "16", mese "dic", anno "2026". */
+export function etichettaBreve(chiave, per) {
+  if (per === "giorno") return String(Number(chiave.slice(8, 10)));
+  if (per === "mese") {
+    return new Intl.DateTimeFormat(LOCALE[lingua], {
+      month: "short",
+      timeZone: "UTC",
+    })
+      .format(daDataIso(`${chiave}-01`))
+      .replace(".", "");
+  }
+  return chiave;
+}
+
+/** "2026-12-14" → "14/12" (inizio di una settimana sull'asse). */
+export function formattaGiornoMese(data) {
+  return formattaData(data).slice(0, 5);
 }
 
 /** "2026-12" → "dicembre 2026" (it) o "December 2026" (en). */
