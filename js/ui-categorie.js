@@ -26,6 +26,7 @@ const stato = {
   inModifica: null, // categoria esistente oppure null per una nuova
   tipo: "uscita",
   colore: TAVOLOZZA[0],
+  salvataggioInCorso: false,
 };
 
 function ordinaPerNome(categorie) {
@@ -133,6 +134,7 @@ function disegnaTavolozza() {
 
 async function salva(evento) {
   evento.preventDefault();
+  if (stato.salvataggioInCorso) return; // doppio clic su Salva
   const campo = $("campo-nome-categoria");
   const nomeScritto = campo.value.trim();
   const dati = {
@@ -150,12 +152,15 @@ async function salva(evento) {
   // Se il nome mostrato non è cambiato, la categoria predefinita resta tradotta.
   if (stato.inModifica && nomeScritto === nomeCategoria(stato.inModifica))
     dati.nome = undefined;
+  stato.salvataggioInCorso = true;
   try {
     await storage.salvaCategoria(dati);
   } catch (errore) {
     console.error(errore);
     mostraAvviso(t("errore.salvataggio"));
     return;
+  } finally {
+    stato.salvataggioInCorso = false;
   }
   chiudiFinestra($("dialogo-categoria"));
   mostraAvviso(t("avviso.categoria-salvata"));

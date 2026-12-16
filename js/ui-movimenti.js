@@ -53,11 +53,16 @@ function oggi() {
 
 // ---------------------------------------------------------------- elenco
 
+// Numero dell'ultimo ridisegno chiesto: se uno più vecchio finisce dopo, non tocca l'elenco.
+let ultimoDisegno = 0;
+
 export async function mostraMovimenti() {
+  const numero = ++ultimoDisegno;
   const [movimenti, categorie] = await Promise.all([
     storage.elencaMovimenti(),
     storage.elencaCategorie(),
   ]);
+  if (numero !== ultimoDisegno) return;
   stato.categorie = categorie;
   const { da, a } = limitiMese(stato.mese);
   const delMese = filtraPeriodo(movimenti, da, a);
