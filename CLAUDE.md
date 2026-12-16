@@ -1,0 +1,208 @@
+# Bilancio — tracker personale di entrate e uscite
+
+Web app statica, pubblicata con GitHub Pages, che chiunque abbia il link può usare
+per registrare le proprie entrate e uscite con le loro categorie e vedere le statistiche
+per giorno, settimana, mese, anno e categoria.
+
+Principi fondamentali:
+- **Local-first:** l'app funziona subito, senza account, salvando i dati nel browser (IndexedDB).
+- **Sincronizzazione facoltativa con Google:** chi accede con il proprio account Google ritrova
+  i dati su tutti i dispositivi. I dati vengono salvati nel **Google Drive dell'utente**, nella
+  cartella nascosta riservata all'app (`appDataFolder`).
+- **Nessun server nostro:** noi sviluppatori non riceviamo né conserviamo i dati degli utenti,
+  e un utente non può vedere quelli di un altro.
+
+Organizzazione GitHub: `project-moneytracking`, repository `bilancio-app` (pubblica, solo codice).
+
+## Stato del progetto
+
+Fase attuale: **1 — prototipo**.
+
+1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
+2. Statistiche e grafici per periodo e per categoria
+3. Backup e persistenza: export/import del file JSON, export CSV, richiesta di storage persistente
+4. Pubblicazione su GitHub Pages, con pagina sulla privacy
+5. Sincronizzazione con Google Drive (accesso con Google facoltativo)
+6. App installabile (PWA: manifest + service worker) e funzionamento offline
+7. Rifiniture: filtri, budget per categoria
+
+Aggiornare questa sezione quando si passa alla fase successiva.
+I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
+
+## Stack (deciso)
+
+- HTML + CSS + JavaScript vanilla con moduli ES (`<script type="module">`).
+  Nessun framework, nessun build step.
+- IndexedDB tramite Dexie.js v4 per i dati nel browser.
+- Pico CSS v2 per lo stile; `css/style.css` solo per le aggiunte.
+- Chart.js v4 per i grafici.
+- Day.js con il plugin `isoWeek` (settimane da lunedì a domenica).
+- Importi formattati con `Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })`.
+- Fase 5: Google Identity Services (token model, `google.accounts.oauth2.initTokenClient`)
+  e Drive API v3 chiamata con `fetch` (niente `gapi`).
+- Le librerie sono copiate in `vendor/` (versioni annotate in `vendor/VERSIONI.md`).
+  Unica eccezione: lo script di Google Identity Services, che va caricato da
+  `https://accounts.google.com/gsi/client`.
+- Chiedere prima di aggiungere una nuova libreria.
+
+## Struttura
+
+```
+bilancio-app/
+├── index.html
+├── privacy.html       # dove finiscono i dati e come cancellarli
+├── .nojekyll          # Pages serve i file senza elaborarli
+├── css/style.css
+├── js/
+│   ├── main.js        # avvio e navigazione tra le schermate
+│   ├── config.js      # Client ID OAuth (pubblico, non è un segreto)
+│   ├── storage.js     # unico punto di accesso a IndexedDB
+│   ├── model.js       # validazione di movimenti, categorie e file importati/scaricati
+│   ├── stats.js       # calcoli (funzioni pure)
+│   ├── charts.js      # grafici Chart.js
+│   ├── backup.js      # export/import JSON, export CSV
+│   ├── auth.js        # accesso con Google, token in memoria
+│   ├── sync.js        # sincronizzazione con Google Drive (appDataFolder)
+│   ├── merge.js       # unione dei dati tra dispositivi (funzioni pure)
+│   └── ui.js          # form, tabelle, filtri
+├── vendor/            # librerie esterne copiate in locale
+├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
+├── .gitignore         # include CLAUDE.local.md
+└── README.md
+```
+
+## Modello dei dati
+
+Database IndexedDB `bilancio`, tabelle Dexie:
+`movimenti: 'id, data, tipo, categoriaId, aggiornatoIl'` e `categorie: 'id, tipo, aggiornatoIl'`.
+
+```json
+{
+  "versione": 1,
+  "categorie": [
+    {
+      "id": "aff", "nome": "Affitto", "tipo": "uscita", "colore": "#e76f51",
+      "aggiornatoIl": "2026-12-16T11:08:00Z", "eliminato": false
+    }
+  ],
+  "movimenti": [
+    {
+      "id": "uuid generato con crypto.randomUUID()",
+      "data": "2026-12-16",
+      "tipo": "uscita",
+      "importoCent": 4550,
+      "categoriaId": "aff",
+      "descrizione": "Quota dicembre",
+      "creatoIl": "2026-12-16T11:08:00Z",
+      "aggiornatoIl": "2026-12-16T11:08:00Z",
+      "eliminato": false
+    }
+  ]
+}
+```
+
+Lo stesso formato si usa per il file di backup e per il file `bilancio.json` su Drive.
+
+Regole:
+- Importi sempre in **centesimi interi** (`importoCent`). Mai float per i soldi.
+  La conversione in euro si fa solo per mostrarli.
+- Date in formato ISO `AAAA-MM-GG`; nell'interfaccia si mostrano come `16/12/2026`.
+  `creatoIl` e `aggiornatoIl` sono timestamp ISO in UTC.
+- Ogni modifica aggiorna `aggiornatoIl`.
+- **Eliminazione logica:** eliminare significa impostare `eliminato: true` e aggiornare
+  `aggiornatoIl`, non cancellare il record. Serve perché gli altri dispositivi vengano a saperlo.
+  Elenchi, statistiche ed export CSV ignorano i record eliminati.
+- I movimenti puntano alla categoria con `categoriaId`, mai con il nome.
+- `tipo` vale solo `"entrata"` o `"uscita"`; una categoria ha lo stesso tipo dei suoi movimenti.
+- Una categoria usata da almeno un movimento non eliminato non si può eliminare.
+- Se il formato cambia, aumentare `versione` e gestire la migrazione (Dexie `version().upgrade()`
+  e conversione dei file vecchi in `backup.js` e `sync.js`).
+
+## Storage locale
+
+- Tutto l'accesso ai dati locali passa da `js/storage.js`; nessun altro modulo usa
+  IndexedDB o localStorage.
+  Funzioni: `elencaMovimenti()`, `aggiungiMovimento(m)`, `aggiornaMovimento(m)`,
+  `eliminaMovimento(id)`, `elencaCategorie()`, `salvaCategoria(c)`, `eliminaCategoria(id)`,
+  `esportaTutto()`, `sostituisciTutto(dati)`, `richiediPersistenza()`.
+- Dopo il primo salvataggio chiamare `navigator.storage.persist()` e mostrare l'esito
+  nelle impostazioni.
+- Senza accesso Google, l'app ricorda di fare un backup (es. ultimo export più vecchio di 30 giorni).
+- L'import sostituisce tutti i dati: chiedere conferma e suggerire prima un export.
+
+## Sincronizzazione con Google Drive (fase 5)
+
+- Accesso facoltativo: l'app resta pienamente usabile senza account.
+- Scope OAuth: **solo** `https://www.googleapis.com/auth/drive.appdata`. Nessun altro scope:
+  l'app non deve poter vedere gli altri file dell'utente.
+- `auth.js`: token client di Google Identity Services. Il token d'accesso resta **solo in
+  memoria** (mai in localStorage, IndexedDB, URL o log). Quando scade se ne chiede uno nuovo
+  con `requestAccessToken()` partendo da un clic dell'utente. "Esci" revoca il token con
+  `google.accounts.oauth2.revoke`.
+- `sync.js`: un solo file `bilancio.json` in `appDataFolder`
+  (cerca con `files.list?spaces=appDataFolder`, scarica con `alt=media`,
+  crea o aggiorna con l'endpoint di upload).
+- Algoritmo di sincronizzazione: scaricare il file remoto → validarlo con `model.js` →
+  unirlo ai dati locali con `merge.js` → salvare il risultato in locale → caricarlo su Drive.
+- `merge.js` (funzioni pure): unione per `id`; se lo stesso record esiste da entrambe le parti
+  vince quello con `aggiornatoIl` più recente; le eliminazioni logiche si propagano come
+  qualsiasi altra modifica.
+- Al primo accesso su un dispositivo che ha già dati locali: unire, non sovrascrivere.
+- Sincronizzare all'apertura (se l'utente è già collegato), dopo ogni salvataggio e con un
+  pulsante "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
+- Client ID OAuth in `js/config.js`: è pubblico e può stare nel codice. Non esiste client secret.
+
+## Statistiche
+
+- Tutte derivano da `raggruppa(movimenti, per, tipo)` in `stats.js`.
+  Chiavi: giorno `AAAA-MM-GG`, settimana ISO `AAAA-Www`, mese `AAAA-MM`, anno `AAAA`,
+  categoria `categoriaId`. Prima si filtra il periodo, poi si raggruppa.
+- Saldo = entrate − uscite. Tutti i calcoli in centesimi.
+- `stats.js`, `model.js` e `merge.js` contengono solo funzioni pure (niente DOM, niente
+  storage, niente rete), così si possono testare in isolamento.
+
+## Sicurezza e privacy (obbligatorio)
+
+I dati sono finanziari e appartengono agli utenti. Chi controlla il codice pubblicato
+controlla anche ciò che il codice fa con il token dell'utente: integrità del codice
+e assenza di XSS sono la priorità.
+
+- Il testo inserito dall'utente va nel DOM solo con `textContent` o creando nodi.
+  Mai `innerHTML`, `insertAdjacentHTML` o template string con dati dell'utente.
+- `index.html` contiene una Content Security Policy in un tag `<meta http-equiv>`, con base
+  `default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`.
+  Dalla fase 5 si aggiungono solo le origini Google necessarie: quelle indicate dalla guida
+  "Content Security Policy" di Google Identity Services e `https://www.googleapis.com`
+  in `connect-src`. Niente script inline e niente attributi `onclick`. Se la CSP blocca
+  qualcosa, correggere il codice; non allargare la CSP senza chiedere.
+- Nessuna richiesta di rete verso terzi oltre a Google (solo per chi ha fatto l'accesso):
+  niente CDN, analytics, font esterni o tracker.
+- Tutto ciò che arriva da fuori (file importato, file scaricato da Drive) è input non fidato:
+  validarlo con `model.js` prima di salvarlo.
+- Validare ogni movimento prima di salvarlo: data valida, importo intero maggiore di zero,
+  tipo ammesso, categoria esistente.
+- Nessun segreto o dato reale nella repository.
+- Tutti i siti Pages dell'organizzazione condividono l'origine `project-moneytracking.github.io`
+  e quindi lo stesso spazio del browser: non pubblicare altri siti Pages in questa organizzazione.
+- `privacy.html` spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
+  che noi non li riceviamo, quale permesso Google viene chiesto, come cancellarli
+  (Drive → Impostazioni → Gestisci app → elimina i dati nascosti dell'app).
+
+## Come lavorare
+
+- Avvio in locale: Live Server di VS Code, oppure `npx serve .` o `python3 -m http.server`.
+  Non aprire `index.html` con un doppio clic: con `file://` i moduli ES non si caricano.
+  Per provare l'accesso Google in locale, l'indirizzo locale (es. `http://localhost:5500`)
+  deve essere tra le origini autorizzate del Client ID.
+- Prima di ogni sessione: `git pull`.
+- Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`.
+- Commit piccoli, messaggi in italiano all'imperativo (es. "Aggiungi grafico per categoria").
+- Ogni modifica arriva su `main` con una Pull Request approvata dall'altro socio.
+- Una funzionalità alla volta, verificata nel browser prima di passare alla successiva.
+
+## Convenzioni di codice
+
+- Interfaccia, nomi di variabili e funzioni, commenti: in italiano.
+- `const` e `let`, mai `var`. Niente variabili globali: solo moduli.
+- Funzioni brevi, con un solo compito.
+- Formattazione con Prettier (impostazioni predefinite).
