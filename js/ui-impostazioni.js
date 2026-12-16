@@ -3,6 +3,7 @@
 import * as storage from "./storage.js";
 import { impostaLingua, linguaCorrente, LINGUE, t } from "./testi.js";
 import { $, applicaTesti, crea, segnalaCambiamento, svuota } from "./ui.js";
+import { mostraInfoBackup } from "./ui-backup.js";
 
 /** Applica la lingua salvata (o quella predefinita) a tutta la pagina. */
 export async function caricaLingua() {
@@ -61,5 +62,7 @@ export function preparaImpostazioni() {
   }
 }
 
-/** Nulla da aggiornare per ora: i valori sono già impostati da applicaLingua. */
-export async function mostraImpostazioni() {}
+/** La lingua è già impostata da applicaLingua; qui si aggiornano backup e persistenza. */
+export async function mostraImpostazioni() {
+  await mostraInfoBackup();
+}

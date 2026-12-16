@@ -96,6 +96,37 @@ export function preparaFinestre() {
   }
 }
 
+// ---------------------------------------------------------------- conferme
+
+/**
+ * Chiede una scelta in una finestra. `pulsanti`: [{ testo, valore, classe }].
+ * Restituisce il valore del pulsante premuto, oppure null se la finestra viene chiusa.
+ */
+export function chiedi({ titolo, testo, pulsanti }) {
+  const dialogo = $("dialogo-conferma");
+  $("conferma-titolo").textContent = titolo;
+  $("conferma-testo").textContent = testo;
+  const contenitore = $("conferma-pulsanti");
+  svuota(contenitore);
+  return new Promise((risolvi) => {
+    let scelta = null;
+    dialogo.addEventListener("close", () => risolvi(scelta), { once: true });
+    for (const p of pulsanti) {
+      const pulsante = crea("button", {
+        testo: p.testo,
+        classe: p.classe ?? "",
+        attributi: { type: "button" },
+      });
+      pulsante.addEventListener("click", () => {
+        scelta = p.valore;
+        chiudiFinestra(dialogo);
+      });
+      contenitore.append(pulsante);
+    }
+    apriFinestra(dialogo);
+  });
+}
+
 // ---------------------------------------------------------------- avvisi
 
 let timerAvviso;

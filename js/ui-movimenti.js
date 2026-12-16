@@ -37,6 +37,7 @@ import {
   segnaTipo,
   svuota,
 } from "./ui.js";
+import { serveIlPromemoria } from "./ui-backup.js";
 
 const stato = {
   mese: dataLocale(new Date()).slice(0, 7),
@@ -61,6 +62,7 @@ export async function mostraMovimenti() {
   const { da, a } = limitiMese(stato.mese);
   const delMese = filtraPeriodo(movimenti, da, a);
 
+  $("promemoria-backup").hidden = !(await serveIlPromemoria(movimenti));
   $("mese-titolo").textContent = formattaMese(stato.mese);
   mostraRiepilogo(totali(delMese));
 

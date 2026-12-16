@@ -499,3 +499,53 @@ dialog article {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- backup */
+
+.azioni-backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.azioni-backup button {
+  width: auto;
+  margin: 0;
+}
+
+.errori-import {
+  color: var(--pico-del-color);
+}
+
+.azioni-conferma {
+  justify-content: flex-end;
+}
+
+.azioni-conferma button {
+  width: auto;
+  margin: 0;
+}
+
+.promemoria {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--pico-border-radius);
+  border-left: 4px solid var(--pico-primary);
+  background: var(--pico-card-background-color);
+  box-shadow: var(--pico-card-box-shadow);
+}
+
+.promemoria p {
+  margin-bottom: 0.75rem;
+}
+
+.promemoria div {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.promemoria button {
+  width: auto;
+  margin: 0;
+}

@@ -122,6 +122,22 @@
             ><span id="riepilogo-saldo" class="importo"></span>
           </div>
         </section>
+        <aside id="promemoria-backup" class="promemoria" hidden>
+          <p data-testo="promemoria.testo"></p>
+          <div>
+            <button
+              type="button"
+              id="promemoria-esporta"
+              data-testo="promemoria.esporta"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="promemoria-dopo"
+              data-testo="promemoria.dopo"
+            ></button>
+          </div>
+        </aside>
         <p id="movimenti-vuoto" class="vuoto" hidden></p>
         <div id="elenco-movimenti"></div>
       </section>
@@ -306,6 +322,46 @@
               data-testo="impostazioni.lingua-aiuto"
             ></small>
           </label>
+        </article>
+        <article>
+          <h2 data-testo="backup.titolo"></h2>
+          <p data-testo="backup.spiegazione"></p>
+          <div class="azioni-backup">
+            <button
+              type="button"
+              id="esporta-json"
+              data-testo="backup.esporta"
+            ></button>
+            <button
+              type="button"
+              class="secondary"
+              id="esporta-csv"
+              data-testo="backup.esporta-csv"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="importa-json"
+              data-testo="backup.importa"
+            ></button>
+            <input
+              type="file"
+              id="file-importa"
+              accept=".json,application/json"
+              hidden
+            />
+          </div>
+          <p><small id="ultimo-export"></small></p>
+          <div
+            id="errori-import"
+            class="errori-import"
+            role="alert"
+            hidden
+          ></div>
+        </article>
+        <article>
+          <h2 data-testo="persistenza.titolo"></h2>
+          <p id="stato-persistenza"></p>
         </article>
       </section>
     </main>
@@ -504,6 +560,20 @@
             </div>
           </footer>
         </div>
+      </article>
+    </dialog>
+
+    <!-- Finestra di conferma generica -->
+    <dialog id="dialogo-conferma" aria-labelledby="conferma-titolo">
+      <article>
+        <header>
+          <h2 id="conferma-titolo"></h2>
+        </header>
+        <p id="conferma-testo"></p>
+        <footer
+          id="conferma-pulsanti"
+          class="azioni-modulo azioni-conferma"
+        ></footer>
       </article>
     </dialog>
 

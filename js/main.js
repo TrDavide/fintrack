@@ -6,6 +6,7 @@ import { $, preparaAvvisi, preparaFinestre } from "./ui.js";
 import { mostraMovimenti, preparaMovimenti } from "./ui-movimenti.js";
 import { mostraCategorie, preparaCategorie } from "./ui-categorie.js";
 import { mostraStatistiche, preparaStatistiche } from "./ui-statistiche.js";
+import { preparaBackup } from "./ui-backup.js";
 import {
   benvenutoVisto,
   caricaLingua,
@@ -76,6 +77,7 @@ async function avvia() {
   preparaMovimenti();
   preparaCategorie();
   preparaStatistiche();
+  preparaBackup();
   preparaImpostazioni();
   preparaBenvenuto(() => {
     if (location.hash === "#movimenti") seguiIndirizzo();
