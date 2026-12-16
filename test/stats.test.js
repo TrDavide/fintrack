@@ -120,6 +120,11 @@ test("aggiungiGiorni e giorniTra attraversano mesi e anni bisestili", () => {
   assert.equal(giorniTra("2026-12-16", "2026-12-16"), 1);
 });
 
+test("gli anni 0–99 non diventano 1900–1999", () => {
+  assert.equal(aggiungiGiorni("0050-01-01", 1), "0050-01-02");
+  assert.equal(giorniTra("0099-12-31", "0100-01-01"), 2);
+});
+
 test("settimane da lunedì a domenica e numerazione ISO (CA-4.2)", () => {
   assert.equal(lunedi("2026-12-20"), "2026-12-14"); // domenica → lunedì precedente
   assert.equal(lunedi("2026-12-14"), "2026-12-14");

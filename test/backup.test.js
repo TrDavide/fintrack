@@ -6,6 +6,7 @@ import {
   contenutoBackup,
   creaCsv,
   leggiBackup,
+  leggiFile,
   nomeFileBackup,
 } from "../js/backup.js";
 import { impostaLingua } from "../js/testi.js";
@@ -75,4 +76,14 @@ test("CSV in inglese: ',' e punto decimale, categorie tradotte", () => {
     "01/11/2025,Expense,Home and rent,-650.00,Affitto (esempio)",
   );
   impostaLingua("it");
+});
+
+test("un file che non si riesce a leggere dà un errore, non un'eccezione", async () => {
+  const file = {
+    size: 10,
+    text: () => Promise.reject(new Error("NotReadableError")),
+  };
+  assert.deepEqual(await leggiFile(file), {
+    errori: [{ dove: "file", indice: -1, chiave: "file.illeggibile" }],
+  });
 });

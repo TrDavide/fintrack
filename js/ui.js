@@ -67,6 +67,8 @@ export function mostraErrore(campo, errore, chiave, parametri) {
 // Ogni finestra aperta aggiunge una voce alla cronologia: il tasto "indietro"
 // del browser (o del telefono) la chiude senza salvare.
 const finestreAperte = [];
+// Finestre per cui history.back() è già stato chiamato: un doppio clic non torna indietro due volte.
+const inChiusura = new Set();
 
 export function apriFinestra(dialogo) {
   if (dialogo.open) return;
@@ -76,12 +78,15 @@ export function apriFinestra(dialogo) {
 }
 
 export function chiudiFinestra(dialogo) {
-  if (!dialogo.open) return;
-  if (history.state?.finestra === dialogo.id) history.back();
-  else chiudiSubito(dialogo);
+  if (!dialogo.open || inChiusura.has(dialogo)) return;
+  if (history.state?.finestra === dialogo.id) {
+    inChiusura.add(dialogo);
+    history.back();
+  } else chiudiSubito(dialogo);
 }
 
 function chiudiSubito(dialogo) {
+  inChiusura.delete(dialogo);
   const indice = finestreAperte.indexOf(dialogo);
   if (indice >= 0) finestreAperte.splice(indice, 1);
   if (dialogo.open) dialogo.close();
@@ -108,7 +113,16 @@ export function preparaFinestre() {
  * Chiede una scelta in una finestra. `pulsanti`: [{ testo, valore, classe }].
  * Restituisce il valore del pulsante premuto, oppure null se la finestra viene chiusa.
  */
-export function chiedi({ titolo, testo, pulsanti }) {
+// Una richiesta alla volta: se ne arriva un'altra mentre una è aperta, aspetta il suo turno.
+let ultimaRichiesta = Promise.resolve();
+
+export function chiedi(opzioni) {
+  const risposta = ultimaRichiesta.then(() => chiediOra(opzioni));
+  ultimaRichiesta = risposta.catch(() => {});
+  return risposta;
+}
+
+function chiediOra({ titolo, testo, pulsanti }) {
   const dialogo = $("dialogo-conferma");
   $("conferma-titolo").textContent = titolo;
   $("conferma-testo").textContent = testo;
@@ -124,6 +138,7 @@ export function chiedi({ titolo, testo, pulsanti }) {
         attributi: { type: "button" },
       });
       pulsante.addEventListener("click", () => {
+        if (!dialogo.open || inChiusura.has(dialogo)) return; // doppio clic
         scelta = p.valore;
         chiudiFinestra(dialogo);
       });
