@@ -188,6 +188,7 @@ const TESTI = {
     "file.non-valido": "non è un backup di Bilancio.",
     "file.versione": "è di una versione che questa app non conosce.",
     "file.troppo-grande": "supera i 10 MB.",
+    "file.illeggibile": "non si riesce a leggere.",
     "file.senza-categorie":
       "deve contenere almeno una categoria di entrata e una di uscita.",
     "campi.in-piu": "contiene campi sconosciuti.",
@@ -411,6 +412,7 @@ const TESTI = {
     "file.non-valido": "is not a Bilancio backup.",
     "file.versione": "comes from a version this app does not know.",
     "file.troppo-grande": "is larger than 10 MB.",
+    "file.illeggibile": "cannot be read.",
     "file.senza-categorie":
       "must contain at least one income and one expense category.",
     "campi.in-piu": "contains unknown fields.",

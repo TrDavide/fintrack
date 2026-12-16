@@ -34,6 +34,7 @@ export async function esportaBackup() {
   const dati = await storage.esportaTutto();
   scarica(nomeFileBackup(oggi()), contenutoBackup(dati), "application/json");
   await storage.salvaImpostazione("ultimoExport", oggi());
+  $("promemoria-backup").hidden = true;
   mostraAvviso(t("backup.esportato"));
   segnalaCambiamento();
 }
@@ -162,14 +163,30 @@ async function rinviaPromemoria() {
 // ---------------------------------------------------------------- avvio
 
 export function preparaBackup() {
-  $("esporta-json").addEventListener("click", esportaBackup);
+  $("esporta-json").addEventListener("click", () =>
+    esportaBackup().catch((errore) => {
+      console.error(errore);
+      mostraAvviso(t("errore.salvataggio"));
+    }),
+  );
   $("esporta-csv").addEventListener("click", esportaCsv);
   $("importa-json").addEventListener("click", () => $("file-importa").click());
   $("file-importa").addEventListener("change", async (evento) => {
     const [file] = evento.target.files;
     evento.target.value = "";
-    if (file) await importa(file);
+    if (!file) return;
+    try {
+      await importa(file);
+    } catch (errore) {
+      console.error(errore);
+      mostraAvviso(t("errore.salvataggio"));
+    }
   });
-  $("promemoria-esporta").addEventListener("click", esportaBackup);
+  $("promemoria-esporta").addEventListener("click", () =>
+    esportaBackup().catch((errore) => {
+      console.error(errore);
+      mostraAvviso(t("errore.salvataggio"));
+    }),
+  );
   $("promemoria-dopo").addEventListener("click", rinviaPromemoria);
 }

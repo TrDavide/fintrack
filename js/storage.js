@@ -80,10 +80,11 @@ export async function aggiungiMovimento(dati) {
 }
 
 /** Dopo il primo salvataggio chiede al browser di non cancellare i dati (una volta sola). */
+// Non lancia mai errori: il movimento è già salvato e non deve sembrare fallito.
 async function richiediPersistenzaUnaVolta() {
-  if (await leggiImpostazione("persistenzaChiesta")) return;
-  await salvaImpostazione("persistenzaChiesta", true);
   try {
+    if (await leggiImpostazione("persistenzaChiesta")) return;
+    await salvaImpostazione("persistenzaChiesta", true);
     await richiediPersistenza();
   } catch (errore) {
     console.warn("Storage persistente non disponibile", errore);

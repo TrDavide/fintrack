@@ -651,6 +651,7 @@ async function importaFile(nome, contenuto) {
 await prova(
   "CA-7.2 file con un record non valido: rifiutato per intero, dati invariati",
   async () => {
+    if (!backupScaricato) throw new Error("manca il backup: CA-7.1 è fallita");
     const dati = JSON.parse(backupScaricato);
     dati.movimenti[2].importoCent = -5;
     const prima = await v(
@@ -715,6 +716,7 @@ await prova(
 await prova(
   "ripristino del backup scaricato prima (CA-7.1 su browser con altri dati)",
   async () => {
+    if (!backupScaricato) throw new Error("manca il backup: CA-7.1 è fallita");
     await importaFile("ripristino.json", backupScaricato);
     await v(`(async () => {
     [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
@@ -725,6 +727,28 @@ await prova(
     );
     return nelDatabase === JSON.stringify(JSON.parse(backupScaricato));
   },
+);
+
+await prova(
+  "conferme: un doppio clic torna indietro una volta, due richieste una dopo l'altra",
+  () =>
+    v(`(async () => {
+    location.hash = "#impostazioni"; await __.pausa(300);
+    const ui = await import("/js/ui.js");
+    const pulsanti = [{ testo: "A", valore: "a" }, { testo: "B", valore: "b" }];
+    const prima = ui.chiedi({ titolo: "uno", testo: "", pulsanti });
+    const seconda = ui.chiedi({ titolo: "due", testo: "", pulsanti });
+    await __.pausa(200);
+    const a = __.el("#conferma-pulsanti button");
+    a.click(); a.click();
+    await __.pausa(400);
+    const titolo = __.testo("#conferma-titolo");
+    [...document.querySelectorAll("#conferma-pulsanti button")][1].click();
+    const risposte = [await prima, await seconda].join();
+    await __.pausa(300);
+    return risposte === "a,b" && titolo === "due" && location.hash === "#impostazioni"
+      ? true : { risposte, titolo, hash: location.hash };
+  })()`),
 );
 
 // ---------------------------------------------------------------- lingua e navigazione
