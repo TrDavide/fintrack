@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Bilancio</title>
+    <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/pico.min.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="testata">
+      <div class="container testata-interna">
+        <strong class="logo" data-testo="app.titolo"></strong>
+        <nav id="navigazione" data-testo-aria="nav.principale">
+          <ul>
+            <li>
+              <a href="#movimenti" data-schermata="movimenti">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+                <span data-testo="nav.movimenti"></span>
+              </a>
+            </li>
+            <li>
+              <a href="#statistiche" data-schermata="statistiche">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M5 20V11M12 20V4M19 20v-6" />
+                </svg>
+                <span data-testo="nav.statistiche"></span>
+              </a>
+            </li>
+            <li>
+              <a href="#categorie" data-schermata="categorie">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
+                  />
+                </svg>
+                <span data-testo="nav.categorie"></span>
+              </a>
+            </li>
+            <li>
+              <a href="#impostazioni" data-schermata="impostazioni">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"
+                  />
+                </svg>
+                <span data-testo="nav.impostazioni"></span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container" id="contenuto">
+      <p id="errore-avvio" class="errore-avvio" role="alert" hidden></p>
+
+      <!-- Benvenuto: solo al primo utilizzo -->
+      <section id="schermata-benvenuto" class="schermata" hidden>
+        <article class="benvenuto">
+          <h1 data-testo="benvenuto.titolo"></h1>
+          <p data-testo="benvenuto.testo"></p>
+          <p><strong data-testo="benvenuto.privacy"></strong></p>
+          <p><a href="privacy.html" data-testo="benvenuto.link-privacy"></a></p>
+          <label>
+            <span data-testo="lingua.etichetta"></span>
+            <select id="benvenuto-lingua" class="scelta-lingua"></select>
+          </label>
+          <button
+            type="button"
+            id="benvenuto-inizia"
+            data-testo="benvenuto.inizia"
+          ></button>
+        </article>
+      </section>
+
+      <!-- Movimenti -->
+      <section id="schermata-movimenti" class="schermata" hidden>
+        <h1 class="visivamente-nascosto" data-testo="movimenti.titolo"></h1>
+        <div class="navigatore-mese">
+          <button
+            type="button"
+            class="secondary outline"
+            id="mese-precedente"
+            data-testo-aria="movimenti.mese-precedente"
+          >
+            ‹
+          </button>
+          <h2 id="mese-titolo" aria-live="polite"></h2>
+          <button
+            type="button"
+            class="secondary outline"
+            id="mese-successivo"
+            data-testo-aria="movimenti.mese-successivo"
+          >
+            ›
+          </button>
+        </div>
+        <section class="riepilogo" data-testo-aria="riepilogo.titolo">
+          <div>
+            <small data-testo="riepilogo.entrate"></small
+            ><span id="riepilogo-entrate" class="importo entrata"></span>
+          </div>
+          <div>
+            <small data-testo="riepilogo.uscite"></small
+            ><span id="riepilogo-uscite" class="importo uscita"></span>
+          </div>
+          <div>
+            <small data-testo="riepilogo.saldo"></small
+            ><span id="riepilogo-saldo" class="importo"></span>
+          </div>
+        </section>
+        <p id="movimenti-vuoto" class="vuoto" hidden></p>
+        <div id="elenco-movimenti"></div>
+      </section>
+
+      <!-- Statistiche -->
+      <section id="schermata-statistiche" class="schermata" hidden>
+        <h1 data-testo="statistiche.titolo"></h1>
+        <p data-testo="statistiche.presto"></p>
+      </section>
+
+      <!-- Categorie -->
+      <section id="schermata-categorie" class="schermata" hidden>
+        <h1 data-testo="categorie.titolo"></h1>
+        <section class="gruppo-categorie">
+          <h2 data-testo="categorie.uscite"></h2>
+          <ul id="categorie-uscita" class="elenco-categorie"></ul>
+          <button
+            type="button"
+            class="outline"
+            id="aggiungi-categoria-uscita"
+            data-testo="categorie.aggiungi-uscita"
+          ></button>
+        </section>
+        <section class="gruppo-categorie">
+          <h2 data-testo="categorie.entrate"></h2>
+          <ul id="categorie-entrata" class="elenco-categorie"></ul>
+          <button
+            type="button"
+            class="outline"
+            id="aggiungi-categoria-entrata"
+            data-testo="categorie.aggiungi-entrata"
+          ></button>
+        </section>
+      </section>
+
+      <!-- Impostazioni -->
+      <section id="schermata-impostazioni" class="schermata" hidden>
+        <h1 data-testo="impostazioni.titolo"></h1>
+        <article>
+          <label>
+            <span data-testo="lingua.etichetta"></span>
+            <select
+              id="impostazioni-lingua"
+              class="scelta-lingua"
+              aria-describedby="aiuto-lingua"
+            ></select>
+            <small
+              id="aiuto-lingua"
+              data-testo="impostazioni.lingua-aiuto"
+            ></small>
+          </label>
+        </article>
+      </section>
+    </main>
+
+    <button
+      type="button"
+      id="pulsante-aggiungi"
+      class="pulsante-aggiungi"
+      data-testo-aria="movimenti.aggiungi"
+      hidden
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </button>
+
+    <!-- Modulo del movimento (nuovo, modifica, duplica) -->
+    <dialog id="dialogo-movimento" aria-labelledby="movimento-titolo">
+      <article>
+        <header>
+          <h2 id="movimento-titolo"></h2>
+        </header>
+        <form id="modulo-movimento" novalidate>
+          <fieldset>
+            <legend data-testo="modulo.tipo"></legend>
+            <div role="group" class="scelta-tipo">
+              <button
+                type="button"
+                data-tipo="uscita"
+                data-testo="tipo.uscita"
+              ></button>
+              <button
+                type="button"
+                data-tipo="entrata"
+                data-testo="tipo.entrata"
+              ></button>
+            </div>
+          </fieldset>
+          <label>
+            <span data-testo="modulo.importo"></span>
+            <input
+              id="campo-importo"
+              name="importo"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-describedby="errore-importo"
+            />
+            <small id="errore-importo" class="errore-campo"></small>
+          </label>
+          <label>
+            <span data-testo="modulo.data"></span>
+            <input
+              id="campo-data"
+              name="data"
+              type="date"
+              aria-describedby="errore-data"
+            />
+            <small id="errore-data" class="errore-campo"></small>
+          </label>
+          <label>
+            <span data-testo="modulo.categoria"></span>
+            <select
+              id="campo-categoria"
+              name="categoria"
+              aria-describedby="errore-categoria"
+            ></select>
+            <small id="errore-categoria" class="errore-campo"></small>
+          </label>
+          <label>
+            <span data-testo="modulo.descrizione"></span>
+            <input
+              id="campo-descrizione"
+              name="descrizione"
+              type="text"
+              maxlength="200"
+              autocomplete="off"
+              aria-describedby="errore-descrizione"
+            />
+            <small id="errore-descrizione" class="errore-campo"></small>
+          </label>
+          <footer class="azioni-modulo">
+            <div class="azioni-secondarie">
+              <button
+                type="button"
+                class="secondary outline"
+                id="movimento-elimina"
+                data-testo="modulo.elimina"
+              ></button>
+              <button
+                type="button"
+                class="secondary outline"
+                id="movimento-duplica"
+                data-testo="modulo.duplica"
+              ></button>
+            </div>
+            <div class="azioni-principali">
+              <button
+                type="button"
+                class="secondary"
+                id="movimento-annulla"
+                data-testo="modulo.annulla"
+              ></button>
+              <button
+                type="submit"
+                id="movimento-salva"
+                data-testo="modulo.salva"
+              ></button>
+            </div>
+          </footer>
+        </form>
+      </article>
+    </dialog>
+
+    <!-- Modulo della categoria, con il pannello di eliminazione -->
+    <dialog id="dialogo-categoria" aria-labelledby="categoria-titolo">
+      <article>
+        <header>
+          <h2 id="categoria-titolo"></h2>
+        </header>
+        <form id="modulo-categoria" novalidate>
+          <label>
+            <span data-testo="modulo-cat.nome"></span>
+            <input
+              id="campo-nome-categoria"
+              name="nome"
+              type="text"
+              maxlength="30"
+              autocomplete="off"
+              aria-describedby="errore-nome-categoria"
+            />
+            <small id="errore-nome-categoria" class="errore-campo"></small>
+          </label>
+          <fieldset>
+            <legend data-testo="modulo-cat.tipo"></legend>
+            <div role="group" class="scelta-tipo" id="tipo-categoria">
+              <button
+                type="button"
+                data-tipo="uscita"
+                data-testo="tipo.uscita"
+              ></button>
+              <button
+                type="button"
+                data-tipo="entrata"
+                data-testo="tipo.entrata"
+              ></button>
+            </div>
+            <small
+              id="aiuto-tipo-categoria"
+              data-testo="modulo-cat.tipo-fisso"
+            ></small>
+          </fieldset>
+          <fieldset>
+            <legend data-testo="modulo-cat.colore"></legend>
+            <div id="tavolozza" class="tavolozza"></div>
+          </fieldset>
+          <footer class="azioni-modulo">
+            <div class="azioni-secondarie">
+              <button
+                type="button"
+                class="secondary outline"
+                id="categoria-elimina"
+                data-testo="modulo-cat.elimina"
+              ></button>
+            </div>
+            <div class="azioni-principali">
+              <button
+                type="button"
+                class="secondary"
+                id="categoria-annulla"
+                data-testo="modulo.annulla"
+              ></button>
+              <button type="submit" data-testo="modulo.salva"></button>
+            </div>
+          </footer>
+        </form>
+        <div id="pannello-elimina-categoria" hidden>
+          <p id="elimina-categoria-testo"></p>
+          <label id="elimina-categoria-destinazione" hidden>
+            <span data-testo="elimina-cat.sposta-in"></span>
+            <select id="campo-destinazione"></select>
+          </label>
+          <footer class="azioni-modulo">
+            <div class="azioni-principali">
+              <button
+                type="button"
+                class="secondary"
+                id="elimina-categoria-annulla"
+                data-testo="modulo.annulla"
+              ></button>
+              <button
+                type="button"
+                class="pericolo"
+                id="elimina-categoria-conferma"
+              ></button>
+            </div>
+          </footer>
+        </div>
+      </article>
+    </dialog>
+
+    <div id="avviso" class="avviso" role="status" aria-live="polite" hidden>
+      <span id="avviso-testo"></span>
+      <button
+        type="button"
+        id="avviso-azione"
+        class="outline contrast"
+        hidden
+      ></button>
+    </div>
+  </body>
+</html>

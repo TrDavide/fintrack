@@ -1,0 +1,305 @@
+// Schermata Movimenti: riepilogo del mese, elenco per giorno e modulo del movimento.
+
+import * as storage from "./storage.js";
+import {
+  DATA_MINIMA,
+  dataLocale,
+  dataMassima,
+  erroriCampiMovimento,
+  leggiImporto,
+  scriviImporto,
+} from "./model.js";
+import {
+  filtraPeriodo,
+  limitiMese,
+  perGiornoDecrescente,
+  spostaMese,
+  totali,
+} from "./stats.js";
+import {
+  formattaData,
+  formattaGiorno,
+  formattaMese,
+  formattaMovimento,
+  formattaSaldo,
+  linguaCorrente,
+  nomeCategoria,
+  t,
+} from "./testi.js";
+import {
+  $,
+  apriFinestra,
+  chiudiFinestra,
+  crea,
+  mostraAvviso,
+  mostraErrore,
+  segnalaCambiamento,
+  segnaTipo,
+  svuota,
+} from "./ui.js";
+
+const stato = {
+  mese: dataLocale(new Date()).slice(0, 7),
+  categorie: [],
+  // Movimento in modifica (null = nuovo) e tipo scelto nel modulo.
+  inModifica: null,
+  tipo: "uscita",
+};
+
+function oggi() {
+  return dataLocale(new Date());
+}
+
+// ---------------------------------------------------------------- elenco
+
+export async function mostraMovimenti() {
+  const [movimenti, categorie] = await Promise.all([
+    storage.elencaMovimenti(),
+    storage.elencaCategorie(),
+  ]);
+  stato.categorie = categorie;
+  const { da, a } = limitiMese(stato.mese);
+  const delMese = filtraPeriodo(movimenti, da, a);
+
+  $("mese-titolo").textContent = formattaMese(stato.mese);
+  mostraRiepilogo(totali(delMese));
+
+  const vuoto = $("movimenti-vuoto");
+  const nessunoInAssoluto = !movimenti.some((m) => !m.eliminato);
+  vuoto.hidden = delMese.length > 0;
+  vuoto.textContent = t(
+    nessunoInAssoluto ? "movimenti.vuoto" : "movimenti.vuoto-mese",
+  );
+
+  const elenco = $("elenco-movimenti");
+  svuota(elenco);
+  for (const gruppo of perGiornoDecrescente(delMese)) {
+    elenco.append(creaGruppoGiorno(gruppo));
+  }
+}
+
+function mostraRiepilogo({ entrateCent, usciteCent, saldoCent }) {
+  $("riepilogo-entrate").textContent = formattaMovimento(
+    entrateCent,
+    "entrata",
+  );
+  $("riepilogo-uscite").textContent = formattaMovimento(usciteCent, "uscita");
+  const saldo = $("riepilogo-saldo");
+  saldo.textContent = formattaSaldo(saldoCent);
+  saldo.classList.toggle("entrata", saldoCent > 0);
+  saldo.classList.toggle("uscita", saldoCent < 0);
+}
+
+function creaGruppoGiorno({ data, movimenti }) {
+  const righe = movimenti.map((m) => crea("li", {}, [creaRiga(m)]));
+  return crea("section", { classe: "giorno" }, [
+    crea("h3", { testo: formattaGiorno(data) }),
+    crea("ul", { classe: "righe-movimenti" }, righe),
+  ]);
+}
+
+function creaRiga(m) {
+  const categoria = stato.categorie.find((c) => c.id === m.categoriaId);
+  const nome = categoria ? nomeCategoria(categoria) : "?";
+  const importo = formattaMovimento(m.importoCent, m.tipo);
+  const pallino = crea("span", {
+    classe: "pallino",
+    attributi: { "aria-hidden": "true" },
+  });
+  if (categoria) pallino.style.backgroundColor = categoria.colore;
+  const testi = crea("span", { classe: "testi-riga" }, [
+    crea("span", { classe: "nome-categoria", testo: nome }),
+  ]);
+  if (m.descrizione) {
+    testi.append(crea("span", { classe: "descrizione", testo: m.descrizione }));
+  }
+  const riga = crea(
+    "button",
+    {
+      classe: "riga-movimento",
+      attributi: {
+        type: "button",
+        "aria-label": t("movimenti.apri", { categoria: nome, importo }),
+      },
+    },
+    [
+      pallino,
+      testi,
+      crea("span", { classe: `importo ${m.tipo}`, testo: importo }),
+    ],
+  );
+  riga.addEventListener("click", () => apriModulo(m));
+  return riga;
+}
+
+function cambiaMese(passi) {
+  stato.mese = spostaMese(stato.mese, passi);
+  mostraMovimenti();
+}
+
+// ---------------------------------------------------------------- modulo
+
+const campi = () => ({
+  importo: $("campo-importo"),
+  data: $("campo-data"),
+  categoria: $("campo-categoria"),
+  descrizione: $("campo-descrizione"),
+});
+
+/** Apre il modulo: senza argomento per un nuovo movimento, con un movimento per modificarlo. */
+export async function apriModulo(movimento = null) {
+  stato.categorie = await storage.elencaCategorie();
+  stato.inModifica = movimento;
+  const c = campi();
+  const separatore = linguaCorrente() === "it" ? "," : ".";
+  impostaTipo(movimento ? movimento.tipo : "uscita");
+  c.importo.value = movimento
+    ? scriviImporto(movimento.importoCent, separatore)
+    : "";
+  c.data.value = movimento ? movimento.data : oggi();
+  c.categoria.value = movimento ? movimento.categoriaId : "";
+  c.descrizione.value = movimento ? movimento.descrizione : "";
+  aggiornaModalita();
+  pulisciErrori();
+  c.data.min = DATA_MINIMA;
+  c.data.max = dataMassima(oggi());
+  apriFinestra($("dialogo-movimento"));
+  if (!movimento) c.importo.focus();
+}
+
+function aggiornaModalita() {
+  const modifica = stato.inModifica !== null;
+  $("movimento-titolo").textContent = t(
+    modifica ? "modulo.titolo-modifica" : "modulo.titolo-nuovo",
+  );
+  $("movimento-elimina").hidden = !modifica;
+  $("movimento-duplica").hidden = !modifica;
+}
+
+function impostaTipo(tipo) {
+  stato.tipo = tipo;
+  segnaTipo($("modulo-movimento"), tipo);
+  riempiCategorie(tipo);
+}
+
+function riempiCategorie(tipo) {
+  const select = $("campo-categoria");
+  const opzioni = stato.categorie
+    .filter((c) => !c.eliminato && c.tipo === tipo)
+    .map((c) => ({ id: c.id, nome: nomeCategoria(c) }))
+    .sort((x, y) => x.nome.localeCompare(y.nome, linguaCorrente()));
+  svuota(select);
+  select.append(
+    crea("option", {
+      testo: t("modulo.scegli-categoria"),
+      attributi: { value: "", disabled: "" },
+    }),
+  );
+  for (const o of opzioni)
+    select.append(
+      crea("option", { testo: o.nome, attributi: { value: o.id } }),
+    );
+  select.value = "";
+}
+
+function pulisciErrori() {
+  for (const [nome, campo] of Object.entries(campi())) {
+    mostraErrore(campo, $(`errore-${nome}`), null);
+  }
+}
+
+/** Legge il modulo. Restituisce { dati } oppure { errori: { campo: chiave } }. */
+function leggiModulo() {
+  const c = campi();
+  const importo = leggiImporto(c.importo.value);
+  const dati = {
+    tipo: stato.tipo,
+    importoCent: importo.cent ?? 0,
+    data: c.data.value,
+    categoriaId: c.categoria.value,
+    descrizione: c.descrizione.value.trim(),
+  };
+  const errori = erroriCampiMovimento(dati, stato.categorie, oggi());
+  if (importo.errore) errori.importo = importo.errore;
+  return Object.keys(errori).length > 0 ? { errori } : { dati };
+}
+
+function mostraErrori(errori) {
+  const parametri = {
+    min: formattaData(DATA_MINIMA),
+    max: formattaData(dataMassima(oggi())),
+  };
+  let primo = null;
+  for (const [nome, campo] of Object.entries(campi())) {
+    mostraErrore(campo, $(`errore-${nome}`), errori[nome], parametri);
+    if (errori[nome] && !primo) primo = campo;
+  }
+  primo?.focus();
+}
+
+async function salva(evento) {
+  evento.preventDefault();
+  const { dati, errori } = leggiModulo();
+  if (errori) {
+    mostraErrori(errori);
+    return;
+  }
+  try {
+    if (stato.inModifica)
+      await storage.aggiornaMovimento({ ...dati, id: stato.inModifica.id });
+    else await storage.aggiungiMovimento(dati);
+  } catch (errore) {
+    console.error(errore);
+    mostraAvviso(t("errore.salvataggio"));
+    return;
+  }
+  stato.mese = dati.data.slice(0, 7);
+  chiudiFinestra($("dialogo-movimento"));
+  mostraAvviso(t("avviso.salvato"));
+  segnalaCambiamento();
+}
+
+async function elimina() {
+  const { id } = stato.inModifica;
+  await storage.eliminaMovimento(id);
+  chiudiFinestra($("dialogo-movimento"));
+  segnalaCambiamento();
+  mostraAvviso(t("avviso.eliminato"), {
+    testo: t("avviso.annulla"),
+    eseguita: async () => {
+      await storage.ripristinaMovimento(id);
+      segnalaCambiamento();
+    },
+  });
+}
+
+/** Trasforma il modulo aperto in un nuovo movimento con gli stessi valori e la data di oggi. */
+function duplica() {
+  stato.inModifica = null;
+  $("campo-data").value = oggi();
+  aggiornaModalita();
+  pulisciErrori();
+  $("campo-importo").focus();
+}
+
+// ---------------------------------------------------------------- avvio
+
+export function preparaMovimenti() {
+  $("mese-precedente").addEventListener("click", () => cambiaMese(-1));
+  $("mese-successivo").addEventListener("click", () => cambiaMese(1));
+  $("pulsante-aggiungi").addEventListener("click", () => apriModulo());
+  $("modulo-movimento").addEventListener("submit", salva);
+  $("movimento-annulla").addEventListener("click", () =>
+    chiudiFinestra($("dialogo-movimento")),
+  );
+  $("movimento-elimina").addEventListener("click", elimina);
+  $("movimento-duplica").addEventListener("click", duplica);
+  for (const pulsante of $("modulo-movimento").querySelectorAll(
+    "[data-tipo]",
+  )) {
+    pulsante.addEventListener("click", () => {
+      if (pulsante.dataset.tipo !== stato.tipo)
+        impostaTipo(pulsante.dataset.tipo);
+    });
+  }
+}
