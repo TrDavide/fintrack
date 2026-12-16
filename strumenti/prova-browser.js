@@ -1,0 +1,481 @@
+// Prova dell'app in un vero Chrome senza finestra, con i criteri di accettazione di SPEC.md.
+//
+// Uso (dalla cartella del progetto):
+//   python3 -m http.server 8123 &          # serve il sito
+//   node strumenti/prova-browser.js http://localhost:8123/ cartella-screenshot
+//
+// Ogni prova stampa ✓ o ✗; alla fine il riepilogo, gli errori della console e le richieste
+// di rete verso altre origini. Esce con codice 1 se qualcosa non va.
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { attesa, avviaChrome } from "./cdp.js";
+
+const indirizzo = process.argv[2] ?? "http://localhost:8123/";
+const cartella = process.argv[3] ?? "screenshot";
+mkdirSync(cartella, { recursive: true });
+
+// Funzioni di aiuto definite nella pagina prima di ogni prova.
+const AIUTI = `
+  window.__ = {
+    el: (s) => document.querySelector(s),
+    testo: (s) => document.querySelector(s)?.textContent.trim(),
+    visibile: (s) => { const e = document.querySelector(s); return !!e && !e.closest("[hidden]") && e.getClientRects().length > 0; },
+    clic: (s) => { const e = document.querySelector(s); if (!e) throw new Error("manca " + s); e.click(); },
+    scrivi: (s, v) => { const e = document.querySelector(s); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); },
+    pausa: (ms = 250) => new Promise((r) => setTimeout(r, ms)),
+    storage: () => import("/js/storage.js"),
+  };
+`;
+
+const prove = [];
+let fallite = 0;
+
+async function prova(nome, corpo) {
+  try {
+    const esito = await corpo();
+    if (esito !== true) throw new Error(`risultato: ${JSON.stringify(esito)}`);
+    console.log(`✓ ${nome}`);
+    prove.push({ nome, ok: true });
+  } catch (errore) {
+    fallite++;
+    console.log(`✗ ${nome}\n    ${errore.message}`);
+    prove.push({ nome, ok: false, errore: errore.message });
+  }
+}
+
+// Valuta un'espressione nella pagina, dopo aver definito gli aiuti (spariscono a ogni ricaricamento).
+async function v(espressione) {
+  await sessione.esegui(AIUTI);
+  return sessione.valuta(espressione);
+}
+
+async function foto(nome) {
+  writeFileSync(join(cartella, `${nome}.png`), await sessione.screenshot());
+}
+
+/** Aggiunge un movimento dal modulo. */
+async function aggiungi({
+  tipo = "uscita",
+  importo,
+  data,
+  categoria,
+  descrizione = "",
+}) {
+  await v(`(async () => {
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.clic('#modulo-movimento [data-tipo="${tipo}"]');
+    __.scrivi("#campo-importo", ${JSON.stringify(importo)});
+    ${data ? `__.scrivi("#campo-data", ${JSON.stringify(data)});` : ""}
+    __.scrivi("#campo-categoria", ${JSON.stringify(categoria)});
+    __.scrivi("#campo-descrizione", ${JSON.stringify(descrizione)});
+    __.clic("#movimento-salva"); await __.pausa(500);
+    return true;
+  })()`);
+}
+
+const sessione = await avviaChrome();
+await sessione.osserva();
+await sessione.dimensioni(360, 780, true);
+await sessione.vai(indirizzo);
+
+// ---------------------------------------------------------------- primo utilizzo
+
+await prova("CA-1.1 benvenuto alla prima apertura", () =>
+  v(
+    `__.visibile("#schermata-benvenuto") && !__.visibile("#navigazione") && !__.visibile("#pulsante-aggiungi")`,
+  ),
+);
+await foto("01-benvenuto");
+
+await prova("CA-1.4 cambio lingua nel benvenuto", async () => {
+  await v(`(__.scrivi("#benvenuto-lingua", "en"), __.pausa(300))`);
+  const en = await v(
+    `__.testo("#benvenuto-inizia") + "|" + document.documentElement.lang`,
+  );
+  await v(`(__.scrivi("#benvenuto-lingua", "it"), __.pausa(300))`);
+  const it = await v(`__.testo("#benvenuto-inizia")`);
+  return en === "Get started|en" && it === "Inizia" ? true : { en, it };
+});
+
+await prova(
+  "CA-1.2 Inizia crea 15 categorie e apre l'elenco vuoto",
+  async () => {
+    await v(`(__.clic("#benvenuto-inizia"), __.pausa(500))`);
+    return v(`(async () => {
+    const c = await (await __.storage()).elencaCategorie();
+    return c.length === 15 && location.hash === "#movimenti" && __.visibile("#schermata-movimenti")
+      && __.testo("#movimenti-vuoto") === "Tocca + per aggiungere il tuo primo movimento";
+  })()`);
+  },
+);
+await foto("02-elenco-vuoto");
+
+await prova(
+  "CA-1.3 il benvenuto non ricompare dopo il ricaricamento",
+  async () => {
+    await sessione.ricarica();
+    return v(
+      `!__.visibile("#schermata-benvenuto") && __.visibile("#schermata-movimenti")`,
+    );
+  },
+);
+
+await prova("CA-1.5 nessun dato di esempio", () =>
+  v(
+    `(async () => (await (await __.storage()).elencaMovimenti()).length === 0)()`,
+  ),
+);
+
+// ---------------------------------------------------------------- movimenti
+
+await prova("CA-2.1 inserimento di un'uscita da 45,50", async () => {
+  await aggiungi({
+    importo: "45,50",
+    categoria: "spesa",
+    descrizione: "Supermercato",
+  });
+  return v(`!__.el("#dialogo-movimento").open
+    && __.testo("#elenco-movimenti .riga-movimento .importo") === "\\u221245,50\\u00a0€"
+    && __.testo("#elenco-movimenti .nome-categoria") === "Spesa alimentare"`);
+});
+
+await prova("CA-2.2 45.50 e 45,50 danno 4550 centesimi", async () => {
+  await aggiungi({ importo: "45.50", categoria: "spesa" });
+  return v(`(async () => {
+    const m = await (await __.storage()).elencaMovimenti();
+    return m.length === 2 && m.every((x) => x.importoCent === 4550);
+  })()`);
+});
+
+await prova("CA-2.3 valori non validi rifiutati con messaggio", async () => {
+  const casi = ["", "0", "-5", "1,234", "1.234,56", "abc", "10000000"];
+  const esiti = [];
+  await v(
+    `(async () => { __.clic("#pulsante-aggiungi"); await __.pausa(); return true; })()`,
+  );
+  for (const importo of casi) {
+    esiti.push(
+      await v(`(async () => {
+        __.scrivi("#campo-importo", ${JSON.stringify(importo)});
+        __.scrivi("#campo-categoria", "spesa");
+        __.clic("#movimento-salva"); await __.pausa(150);
+        return __.el("#dialogo-movimento").open && __.testo("#errore-importo") !== "" &&
+          __.el("#campo-importo").getAttribute("aria-invalid") === "true";
+      })()`),
+    );
+  }
+  const altri = await v(`(async () => {
+    __.scrivi("#campo-importo", "10");
+    __.scrivi("#campo-data", "1999-12-31");
+    __.clic("#movimento-salva"); await __.pausa(150);
+    const data = __.testo("#errore-data");
+    __.scrivi("#campo-data", "2026-12-16");
+    __.scrivi("#campo-categoria", "");
+    __.clic("#movimento-salva"); await __.pausa(150);
+    const categoria = __.testo("#errore-categoria");
+    const salvati = (await (await __.storage()).elencaMovimenti()).length;
+    __.clic("#movimento-annulla"); await __.pausa();
+    return { data, categoria, salvati };
+  })()`);
+  const ok =
+    esiti.every(Boolean) &&
+    altri.data.includes("01/01/2000") &&
+    altri.categoria !== "" &&
+    altri.salvati === 2;
+  return ok ? true : { esiti, altri };
+});
+
+await prova(
+  "CA-2.4 cambiando tipo le categorie si filtrano e la scelta si azzera",
+  () =>
+    v(`(async () => {
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.scrivi("#campo-categoria", "spesa");
+    __.clic('#modulo-movimento [data-tipo="entrata"]');
+    const valori = [...__.el("#campo-categoria").options].map((o) => o.value).filter(Boolean);
+    const vuota = __.el("#campo-categoria").value === "";
+    __.clic("#movimento-annulla"); await __.pausa();
+    return vuota && valori.length === 5 && valori.includes("stipendio") && !valori.includes("spesa");
+  })()`),
+);
+
+const XSS = `<img src=x onerror="window.__xss=1">`;
+await prova("CA-2.5 una descrizione con HTML resta testo", async () => {
+  await aggiungi({ importo: "1", categoria: "svago", descrizione: XSS });
+  return v(`!window.__xss && !document.querySelector("#elenco-movimenti img")
+    && [...document.querySelectorAll(".descrizione")].some((e) => e.textContent === ${JSON.stringify(XSS)})`);
+});
+
+await prova("CA-2.6/2.7 mese corrente e riepilogo corretto", async () => {
+  await aggiungi({ tipo: "entrata", importo: "1500", categoria: "stipendio" });
+  return v(`(() => {
+    const mese = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" }).format(new Date());
+    return __.testo("#mese-titolo") === mese
+      && __.testo("#riepilogo-entrate") === "+1.500,00\\u00a0€"
+      && __.testo("#riepilogo-uscite") === "\\u221292,00\\u00a0€"
+      && __.testo("#riepilogo-saldo") === "+1.408,00\\u00a0€";
+  })()`);
+});
+await foto("03-elenco");
+
+await prova("CA-2.9 intestazione del giorno nel formato 'mer 16 dic'", () =>
+  v(
+    `/^(lun|mar|mer|gio|ven|sab|dom) \\d{1,2} [a-z]{3}$/.test(__.testo(".giorno h3"))`,
+  ),
+);
+
+await prova("CA-2.11 modifica: aggiornatoIl cambia, creatoIl no", async () => {
+  return v(`(async () => {
+    const s = await __.storage();
+    const prima = (await s.elencaMovimenti()).find((m) => m.descrizione === "Supermercato");
+    [...document.querySelectorAll(".riga-movimento")].find((r) => r.textContent.includes("Supermercato")).click();
+    await __.pausa();
+    const titolo = __.testo("#movimento-titolo");
+    const valore = __.el("#campo-importo").value;
+    __.scrivi("#campo-importo", "50");
+    await __.pausa(20);
+    __.clic("#movimento-salva"); await __.pausa(500);
+    const dopo = (await s.elencaMovimenti()).find((m) => m.id === prima.id);
+    return titolo === "Modifica movimento" && valore === "45,50" && dopo.importoCent === 5000
+      && dopo.creatoIl === prima.creatoIl && dopo.aggiornatoIl > prima.aggiornatoIl;
+  })()`);
+});
+
+await prova("CA-2.12/2.13 elimina senza conferma, poi Annulla", async () => {
+  return v(`(async () => {
+    const s = await __.storage();
+    const righe = () => document.querySelectorAll(".riga-movimento").length;
+    const prima = righe();
+    document.querySelector(".riga-movimento").click(); await __.pausa();
+    __.clic("#movimento-elimina"); await __.pausa(400);
+    const dopo = righe();
+    const avviso = __.testo("#avviso-testo");
+    const eliminati = (await s.elencaMovimenti()).filter((m) => m.eliminato).length;
+    __.clic("#avviso-azione"); await __.pausa(400);
+    const ripristinati = (await s.elencaMovimenti()).filter((m) => m.eliminato).length;
+    return dopo === prima - 1 && avviso === "Movimento eliminato" && eliminati === 1 && ripristinati === 0 && righe() === prima;
+  })()`);
+});
+
+await prova(
+  "CA-2.14 duplica crea un nuovo movimento con la data di oggi",
+  async () => {
+    return v(`(async () => {
+    const s = await __.storage();
+    const prima = await s.elencaMovimenti();
+    [...document.querySelectorAll(".riga-movimento")].find((r) => r.textContent.includes("Supermercato")).click();
+    await __.pausa();
+    __.clic("#movimento-duplica"); await __.pausa();
+    const titolo = __.testo("#movimento-titolo");
+    __.clic("#movimento-salva"); await __.pausa(500);
+    const dopo = await s.elencaMovimenti();
+    const nuovo = dopo.find((m) => !prima.some((p) => p.id === m.id));
+    const oggi = new Date(); const d = oggi.getFullYear() + "-" + String(oggi.getMonth() + 1).padStart(2, "0") + "-" + String(oggi.getDate()).padStart(2, "0");
+    return titolo === "Nuovo movimento" && !!nuovo && nuovo.importoCent === 5000 && nuovo.descrizione === "Supermercato" && nuovo.data === d;
+  })()`);
+  },
+);
+
+await prova("CA-2.10 frecce del mese: il mese precedente è vuoto", () =>
+  v(`(async () => {
+    __.clic("#mese-precedente"); await __.pausa(300);
+    const vuoto = __.visibile("#movimenti-vuoto") && __.testo("#movimenti-vuoto") === "Nessun movimento in questo mese.";
+    __.clic("#mese-successivo"); await __.pausa(300);
+    return vuoto && document.querySelectorAll(".riga-movimento").length > 0;
+  })()`),
+);
+
+// ---------------------------------------------------------------- categorie
+
+await prova("CA-3.1 nuova categoria con nome e colore", async () => {
+  return v(`(async () => {
+    location.hash = "#categorie"; await __.pausa(400);
+    __.clic("#aggiungi-categoria-uscita"); await __.pausa();
+    __.scrivi("#campo-nome-categoria", "Palestra");
+    document.querySelectorAll("#tavolozza .campione")[6].click();
+    document.querySelector('#modulo-categoria button[type="submit"]').click(); await __.pausa(500);
+    const c = (await (await __.storage()).elencaCategorie()).find((x) => x.nome === "Palestra");
+    return !!c && c.tipo === "uscita" && c.colore === "#6a4ce2"
+      && [...document.querySelectorAll("#categorie-uscita li")].some((li) => li.textContent === "Palestra");
+  })()`);
+});
+await foto("04-categorie");
+
+await prova("CA-3.3 nome doppio rifiutato senza distinguere maiuscole", () =>
+  v(`(async () => {
+    __.clic("#aggiungi-categoria-uscita"); await __.pausa();
+    __.scrivi("#campo-nome-categoria", "palestra");
+    document.querySelector('#modulo-categoria button[type="submit"]').click(); await __.pausa(300);
+    const errore = __.testo("#errore-nome-categoria");
+    __.clic("#categoria-annulla"); await __.pausa();
+    return errore === "Esiste già una categoria con questo nome.";
+  })()`),
+);
+
+await prova("CA-3.2/3.4 rinomina e colore; il tipo non si cambia", () =>
+  v(`(async () => {
+    [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Bollette").click(); await __.pausa();
+    const tipoBloccato = [...document.querySelectorAll("#tipo-categoria button")].every((b) => b.disabled);
+    __.scrivi("#campo-nome-categoria", "Luce e gas");
+    document.querySelectorAll("#tavolozza .campione")[7].click();
+    document.querySelector('#modulo-categoria button[type="submit"]').click(); await __.pausa(500);
+    const c = (await (await __.storage()).elencaCategorie()).find((x) => x.id === "bollette");
+    return tipoBloccato && c.nome === "Luce e gas" && c.rinominata === true && c.colore === "#ec4647";
+  })()`),
+);
+
+await prova("CA-3.5 eliminazione di una categoria non usata", () =>
+  v(`(async () => {
+    [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Abbigliamento").click(); await __.pausa();
+    __.clic("#categoria-elimina"); await __.pausa();
+    const testo = __.testo("#elimina-categoria-testo");
+    __.clic("#elimina-categoria-conferma"); await __.pausa(500);
+    const c = (await (await __.storage()).elencaCategorie()).find((x) => x.id === "abbigliamento");
+    return testo === "La categoria non è usata da nessun movimento." && c.eliminato === true
+      && ![...document.querySelectorAll(".riga-categoria")].some((b) => b.textContent === "Abbigliamento");
+  })()`),
+);
+
+await prova("CA-3.6 categoria usata: sposta i movimenti ed elimina", () =>
+  v(`(async () => {
+    const s = await __.storage();
+    [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Spesa alimentare").click(); await __.pausa();
+    __.clic("#categoria-elimina"); await __.pausa(300);
+    const testo = __.testo("#elimina-categoria-testo");
+    const pulsante = __.testo("#elimina-categoria-conferma");
+    __.scrivi("#campo-destinazione", "altro-uscita");
+    __.clic("#elimina-categoria-conferma"); await __.pausa(500);
+    const movimenti = await s.elencaMovimenti();
+    const categoria = (await s.elencaCategorie()).find((x) => x.id === "spesa");
+    return testo === "Usata da 3 movimenti." && pulsante === "Sposta ed elimina" && categoria.eliminato
+      && !movimenti.some((m) => m.categoriaId === "spesa") && movimenti.filter((m) => m.categoriaId === "altro-uscita").length === 3;
+  })()`),
+);
+
+await prova("CA-3.7 l'ultima categoria di un tipo non si elimina", () =>
+  v(`(async () => {
+    const s = await __.storage();
+    for (const c of await s.elencaCategorie()) {
+      if (c.tipo === "entrata" && c.id !== "stipendio" && !c.eliminato) await s.eliminaCategoria(c.id);
+    }
+    let rifiutato = false;
+    try { await s.eliminaCategoria("stipendio"); } catch { rifiutato = true; }
+    location.hash = "#impostazioni"; await __.pausa(200); location.hash = "#categorie"; await __.pausa(400);
+    [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Stipendio").click(); await __.pausa();
+    __.clic("#categoria-elimina"); await __.pausa(300);
+    const testo = __.testo("#elimina-categoria-testo");
+    const nascosto = !__.visibile("#elimina-categoria-conferma");
+    __.clic("#elimina-categoria-annulla"); await __.pausa();
+    return rifiutato && nascosto && testo === "È l'ultima categoria di questo tipo: non si può eliminare.";
+  })()`),
+);
+
+// ---------------------------------------------------------------- lingua e navigazione
+
+await prova(
+  "CA-5.1/5.2/3.8 inglese: testi, predefinite tradotte, rinominate no; resta dopo il ricaricamento",
+  async () => {
+    await v(
+      `(async () => { location.hash = "#impostazioni"; await __.pausa(300); __.scrivi("#impostazioni-lingua", "en"); await __.pausa(400); return true; })()`,
+    );
+    await sessione.ricarica();
+    return v(`(async () => {
+    const nav = __.testo('#navigazione a[data-schermata="movimenti"]');
+    location.hash = "#categorie"; await __.pausa(400);
+    const nomi = [...document.querySelectorAll("#categorie-uscita .riga-categoria")].map((b) => b.textContent);
+    location.hash = "#movimenti"; await __.pausa(400);
+    const importo = __.testo("#riepilogo-entrate");
+    return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
+      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === "+€1,500.00";
+  })()`);
+  },
+);
+await foto("05-inglese");
+
+await prova(
+  "CA-6.1/6.2 indirizzi delle schermate e tasto indietro",
+  async () => {
+    await sessione.vai("about:blank");
+    await sessione.vai(new URL("#statistiche", indirizzo).href);
+    const diretta = await v(`__.visibile("#schermata-statistiche")`);
+    await v(
+      `(async () => { location.hash = "#categorie"; await __.pausa(300); history.back(); await __.pausa(400); return true; })()`,
+    );
+    const indietro = await v(
+      `location.hash === "#statistiche" && __.visibile("#schermata-statistiche")`,
+    );
+    return diretta && indietro ? true : { diretta, indietro };
+  },
+);
+
+await prova(
+  "CA-6.4 il modulo si chiude con Esc e con indietro senza salvare",
+  () =>
+    v(`(async () => {
+    const s = await __.storage();
+    const prima = (await s.elencaMovimenti()).length;
+    location.hash = "#movimenti"; await __.pausa(300);
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.scrivi("#campo-importo", "9");
+    history.back(); await __.pausa(400);
+    const chiusoIndietro = !__.el("#dialogo-movimento").open && location.hash === "#movimenti";
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.el("#dialogo-movimento").dispatchEvent(new Event("cancel", { cancelable: true })); await __.pausa(400);
+    const chiusoEsc = !__.el("#dialogo-movimento").open;
+    return chiusoIndietro && chiusoEsc && (await s.elencaMovimenti()).length === prima;
+  })()`),
+);
+
+await prova("CA-6.3 niente scorrimento orizzontale a 360 px", () =>
+  v(`document.documentElement.scrollWidth <= window.innerWidth`),
+);
+
+await prova("CA-6.5 i pulsanti hanno un nome accessibile", () =>
+  v(`[...document.querySelectorAll("button")].filter((b) => !b.closest("[hidden]") && b.getClientRects().length)
+      .every((b) => (b.getAttribute("aria-label") || b.textContent).trim() !== "")`),
+);
+
+await v(
+  `(async () => { location.hash = "#movimenti"; await __.pausa(300); __.clic("#pulsante-aggiungi"); await __.pausa(); return true; })()`,
+);
+await foto("06-modulo");
+await v(
+  `(async () => { __.clic("#movimento-annulla"); await __.pausa(800); return true; })()`,
+);
+
+await sessione.tema(true);
+await sessione.ricarica();
+await foto("07-scuro");
+await sessione.tema(false);
+await sessione.dimensioni(1280, 800, false);
+await sessione.ricarica();
+await foto("08-pc");
+
+await prova("CA-6.3 niente scorrimento orizzontale su PC", () =>
+  v(`document.documentElement.scrollWidth <= window.innerWidth`),
+);
+
+// ---------------------------------------------------------------- riepilogo
+
+const origine = new URL(indirizzo).origin;
+const esterne = sessione.richieste.filter(
+  (u) => !u.startsWith(origine) && !u.startsWith("data:"),
+);
+const erroriCsp = sessione.errori.filter((e) =>
+  /Content Security Policy/i.test(e),
+);
+
+console.log(`\nProve: ${prove.length - fallite} superate, ${fallite} fallite`);
+console.log(`Errori nella console: ${sessione.errori.length}`);
+for (const e of sessione.errori) console.log(`  ${e}`);
+console.log(`Violazioni della CSP: ${erroriCsp.length}`);
+console.log(`Richieste ad altre origini: ${esterne.length}`);
+for (const u of esterne) console.log(`  ${u}`);
+console.log(`Screenshot in ${cartella}/`);
+
+await sessione.chiudiTutto();
+await attesa(100);
+process.exit(
+  fallite > 0 || sessione.errori.length > 0 || esterne.length > 0 ? 1 : 0,
+);
