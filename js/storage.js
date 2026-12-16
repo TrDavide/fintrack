@@ -7,6 +7,7 @@ import {
   contaUsi,
   dataLocale,
   erroriCategoria,
+  erroriFile,
   erroriMovimento,
   eUltimaDelTipo,
   VERSIONE_FORMATO,
@@ -70,7 +71,25 @@ export async function aggiungiMovimento(dati) {
     aggiornatoIl: ora,
     eliminato: false,
   };
-  return salvaMovimentoValidato(m);
+  await salvaMovimentoValidato(m);
+  await richiediPersistenzaUnaVolta();
+  return m;
+}
+
+/** Dopo il primo salvataggio chiede al browser di non cancellare i dati (una volta sola). */
+async function richiediPersistenzaUnaVolta() {
+  if (await leggiImpostazione("persistenzaChiesta")) return;
+  await salvaImpostazione("persistenzaChiesta", true);
+  try {
+    await richiediPersistenza();
+  } catch (errore) {
+    console.warn("Storage persistente non disponibile", errore);
+  }
+}
+
+/** Vero se il browser ha concesso lo storage persistente. */
+export async function persistenzaAttiva() {
+  return Boolean(await navigator.storage?.persisted?.());
 }
 
 /** Aggiorna i campi modificabili di un movimento esistente. */
@@ -197,8 +216,10 @@ export async function esportaTutto() {
   return { versione: VERSIONE_FORMATO, categorie, movimenti };
 }
 
-/** Sostituisce tutti i dati. `dati` deve essere già stato validato. */
+/** Sostituisce tutti i dati, dopo averli controllati di nuovo per intero. */
 export async function sostituisciTutto(dati) {
+  const errori = erroriFile(dati, oggi());
+  if (errori.length > 0) throw new ErroreDati(errori.map((e) => e.chiave));
   await db.transaction("rw", db.categorie, db.movimenti, async () => {
     await db.movimenti.clear();
     await db.categorie.clear();
