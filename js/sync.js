@@ -53,12 +53,25 @@ async function chiama(url, opzioni = {}) {
   return risposta;
 }
 
+/** Legge il corpo di una risposta: anche qui la rete può cadere, o Google rispondere male. */
+async function corpo(risposta, formato) {
+  try {
+    return formato === "byte"
+      ? await risposta.arrayBuffer()
+      : await risposta.json();
+  } catch (errore) {
+    if (errore instanceof SyntaxError)
+      throw new ErroreSincronizzazione("drive", ["risposta"]);
+    throw new ErroreSincronizzazione("rete");
+  }
+}
+
 /** Identificativo e email dell'account (servono il solo permesso drive.appdata). */
 export async function leggiAccount() {
   const risposta = await chiama(
     `${API}/about?fields=${encodeURIComponent("user(permissionId,emailAddress)")}`,
   );
-  const { user } = await risposta.json();
+  const { user } = await corpo(risposta);
   if (typeof user?.permissionId !== "string" || user.permissionId === "") {
     throw new ErroreSincronizzazione("drive", ["account"]);
   }
@@ -85,7 +98,7 @@ async function cercaFile() {
     orderBy: "createdTime",
     pageSize: "10",
   });
-  const { files } = await (await chiama(`${API}/files?${parametri}`)).json();
+  const { files } = await corpo(await chiama(`${API}/files?${parametri}`));
   return Array.isArray(files) && files.length > 0 ? files[0] : null;
 }
 
@@ -93,7 +106,7 @@ async function versioneFile(id) {
   const risposta = await chiama(
     `${API}/files/${encodeURIComponent(id)}?fields=version`,
   );
-  return (await risposta.json()).version;
+  return (await corpo(risposta)).version;
 }
 
 async function scaricaFile(id) {
@@ -101,7 +114,7 @@ async function scaricaFile(id) {
     `${API}/files/${encodeURIComponent(id)}?alt=media`,
   );
   // Il limite è in byte, come per l'import di un file (non in caratteri).
-  const contenuto = await risposta.arrayBuffer();
+  const contenuto = await corpo(risposta, "byte");
   if (contenuto.byteLength > DIMENSIONE_MASSIMA_FILE) {
     throw new ErroreSincronizzazione("file-non-valido", ["file.troppo-grande"]);
   }

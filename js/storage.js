@@ -170,6 +170,11 @@ export async function creaCategorieIniziali() {
  * `budgetMensileCent` undefined lascia il budget com'è; null lo toglie.
  */
 export async function salvaCategoria(dati) {
+  // Lettura e scrittura nella stessa transazione: due salvataggi non si sovrascrivono.
+  return db.transaction("rw", db.categorie, () => salvaCategoriaOra(dati));
+}
+
+async function salvaCategoriaOra(dati) {
   const ora = adesso();
   const esistente = dati.id ? await db.categorie.get(dati.id) : undefined;
   if (dati.id && !esistente) throw new ErroreDati(["categoria.inesistente"]);

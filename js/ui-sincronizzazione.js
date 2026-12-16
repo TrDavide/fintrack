@@ -120,6 +120,13 @@ async function confermaPrimoAccesso(cambioAccount, drive) {
 
 // ---------------------------------------------------------------- sincronizzazione
 
+/** Se durante un'operazione è stata chiesta una sincronizzazione, la si programma ora. */
+function ripetiSeRichiesta() {
+  if (!daRipetere) return;
+  daRipetere = false;
+  programma();
+}
+
 /** Una sincronizzazione completa. Serve un token valido; altrimenti mostra cosa fare. */
 async function sincronizza() {
   if (inCorso) {
@@ -164,10 +171,7 @@ async function sincronizza() {
   } finally {
     inCorso = false;
     mostraSincronizzazione();
-    if (daRipetere) {
-      daRipetere = false;
-      programma();
-    }
+    ripetiSeRichiesta();
   }
 }
 
@@ -262,6 +266,7 @@ export async function importaOvunque(dati) {
   } finally {
     inCorso = false;
     mostraSincronizzazione();
+    ripetiSeRichiesta();
   }
 }
 

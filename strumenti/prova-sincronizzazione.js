@@ -742,6 +742,21 @@ await prova(
   },
 );
 
+await prova(
+  "Esci durante un accesso in corso: la risposta di Google non ricollega",
+  async () => {
+    const r = await telefono.v(`(async () => {
+    const auth = await import("/js/auth.js");
+    auth.dimenticaToken();
+    const richiesta = auth.richiediToken().then(() => "token", (e) => e.tipo);
+    await auth.esci();
+    await __.pausa(200);
+    return { esito: await richiesta, valido: auth.tokenValido() };
+  })()`);
+    return (r.esito === "annullato" && !r.valido) || r;
+  },
+);
+
 await prova("Drive: solo la cartella dell'app, nessun'altra API", async () => {
   const fuori = drive.richieste.filter(
     (r) =>
