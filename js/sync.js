@@ -5,7 +5,7 @@
 import * as auth from "./auth.js";
 import * as storage from "./storage.js";
 import { DIMENSIONE_MASSIMA_FILE, dataLocale, erroriFile } from "./model.js";
-import { stessiDati } from "./merge.js";
+import { stessiDati, unisci } from "./merge.js";
 
 const API = "https://www.googleapis.com/drive/v3";
 const API_CARICAMENTO = "https://www.googleapis.com/upload/drive/v3";
@@ -95,10 +95,12 @@ async function scaricaFile(id) {
   const risposta = await chiama(
     `${API}/files/${encodeURIComponent(id)}?alt=media`,
   );
-  const testo = await risposta.text();
-  if (testo.length > DIMENSIONE_MASSIMA_FILE) {
+  // Il limite è in byte, come per l'import di un file (non in caratteri).
+  const contenuto = await risposta.arrayBuffer();
+  if (contenuto.byteLength > DIMENSIONE_MASSIMA_FILE) {
     throw new ErroreSincronizzazione("file-non-valido", ["file.troppo-grande"]);
   }
+  const testo = new TextDecoder().decode(contenuto);
   let dati;
   try {
     dati = JSON.parse(testo);
@@ -192,4 +194,16 @@ export async function unisciECarica(drive) {
     return unito;
   }
   throw new ErroreSincronizzazione("conflitto");
+}
+
+/**
+ * Rilegge Drive e dice se contiene già tutto ciò che c'è su questo dispositivo.
+ * Serve prima di cancellare i dati locali: Drive v3 non permette un caricamento
+ * condizionato, quindi un altro dispositivo potrebbe aver sovrascritto il file.
+ */
+export async function tuttoSuDrive() {
+  const { dati } = await leggiDrive();
+  if (!dati) return false;
+  const locale = await storage.esportaTutto();
+  return stessiDati(unisci(locale, dati, new Date().toISOString()), dati);
 }

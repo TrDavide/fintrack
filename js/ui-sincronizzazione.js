@@ -144,8 +144,9 @@ async function sincronizza() {
     if (!collegato || ultimo !== impronta) {
       const cambioAccount = Boolean(ultimo) && ultimo !== impronta;
       if (!(await confermaPrimoAccesso(cambioAccount, drive))) {
+        // Annullato: si esce da Google del tutto, come con "Esci" → "Lascia".
         await auth.esci();
-        impostaStato("google.stato.mai");
+        await scollega();
         return;
       }
     }
@@ -279,18 +280,62 @@ async function esci() {
   });
   if (scelta === null) return;
   clearTimeout(timer);
+  if (scelta === "cancella" && !(await pronteDaCancellare())) return;
   await auth.esci();
   if (scelta === "cancella") {
     await storage.cancellaTutto();
     location.reload();
     return;
   }
+  await scollega();
+  mostraAvviso(t("google.uscito"));
+}
+
+const attendi = (ms) => new Promise((risolvi) => setTimeout(risolvi, ms));
+
+/** Questo dispositivo non è più collegato a Google (il token è già stato revocato). */
+async function scollega() {
   await storage.salvaImpostazione("googleCollegato", false);
   collegato = false;
   email = "";
   impostaStato("google.stato.mai");
-  mostraAvviso(t("google.uscito"));
   segnalaCambiamento("interfaccia");
+}
+
+/**
+ * Prima di cancellare i dati locali: un'ultima sincronizzazione e un controllo che su
+ * Drive ci sia tutto. Se non si può (offline, accesso scaduto, errore), lo si dice e si
+ * chiede se cancellare comunque. Restituisce true se si può cancellare.
+ */
+async function pronteDaCancellare() {
+  // Se una sincronizzazione è già in corso, si aspetta che finisca (al massimo ~10 secondi).
+  for (let i = 0; inCorso && i < 50; i++) await attendi(200);
+  let salvate = false;
+  if (!inCorso && navigator.onLine && auth.tokenValido()) {
+    inCorso = true;
+    try {
+      await sync.unisciECarica(await sync.leggiDrive());
+      salvate = await sync.tuttoSuDrive();
+    } catch (errore) {
+      console.warn(errore);
+    } finally {
+      inCorso = false;
+    }
+  }
+  if (salvate) return true;
+  const scelta = await chiedi({
+    titolo: t("google.non-salvate-titolo"),
+    testo: t("google.non-salvate-testo"),
+    pulsanti: [
+      { testo: t("modulo.annulla"), valore: "annulla", classe: "secondary" },
+      {
+        testo: t("google.cancella-comunque"),
+        valore: "cancella",
+        classe: "pericolo",
+      },
+    ],
+  });
+  return scelta === "cancella";
 }
 
 // ---------------------------------------------------------------- avvio
