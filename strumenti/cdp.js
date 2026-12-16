@@ -199,6 +199,24 @@ class Sessione {
     });
   }
 
+  /** I file scaricati dalla pagina finiscono in `cartella`. */
+  async consentiDownload(cartella) {
+    await this.invia("Page.setDownloadBehavior", {
+      behavior: "allow",
+      downloadPath: cartella,
+    });
+  }
+
+  /** Sceglie `percorso` nel campo file indicato dal selettore CSS. */
+  async scegliFile(selettore, percorso) {
+    const { root } = await this.invia("DOM.getDocument");
+    const { nodeId } = await this.invia("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: selettore,
+    });
+    await this.invia("DOM.setFileInputFiles", { files: [percorso], nodeId });
+  }
+
   async tema(scuro) {
     await this.invia("Emulation.setEmulatedMedia", {
       features: [

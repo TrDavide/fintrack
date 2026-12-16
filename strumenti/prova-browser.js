@@ -7,7 +7,14 @@
 // Ogni prova stampa ✓ o ✗; alla fine il riepilogo, gli errori della console e le richieste
 // di rete verso altre origini. Esce con codice 1 se qualcosa non va.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { attesa, avviaChrome } from "./cdp.js";
 
@@ -527,6 +534,169 @@ await prova(
   },
 );
 await foto("11-statistiche-12-mesi");
+
+// ---------------------------------------------------------------- backup (fase 3)
+
+const cartellaDownload = mkdtempSync(join(tmpdir(), "bilancio-download-"));
+await sessione.consentiDownload(cartellaDownload);
+
+/** Aspetta che nella cartella dei download compaia un file che inizia con `prefisso`. */
+async function attendiDownload(prefisso) {
+  for (let i = 0; i < 30; i++) {
+    const trovato = readdirSync(cartellaDownload).find(
+      (f) => f.startsWith(prefisso) && !f.endsWith(".crdownload"),
+    );
+    if (trovato) return readFileSync(join(cartellaDownload, trovato), "utf8");
+    await attesa(200);
+  }
+  throw new Error(`nessun download ${prefisso}`);
+}
+
+await prova(
+  "CA-7.6 promemoria del backup con movimenti e nessun export; 'Più tardi' lo nasconde",
+  async () => {
+    const prima = await v(
+      `(async () => { location.hash = "#movimenti"; await __.pausa(400); return __.visibile("#promemoria-backup"); })()`,
+    );
+    await v(
+      `(async () => { __.clic("#promemoria-dopo"); await __.pausa(300); return true; })()`,
+    );
+    await sessione.ricarica();
+    const dopo = await v(
+      `(async () => { await __.pausa(300); return __.visibile("#promemoria-backup"); })()`,
+    );
+    return prima && !dopo ? true : { prima, dopo };
+  },
+);
+
+await prova(
+  "CA-7.7 impostazioni: nessun backup ancora, stato della persistenza",
+  () =>
+    v(`(async () => {
+    location.hash = "#impostazioni"; await __.pausa(400);
+    const persistenza = __.testo("#stato-persistenza");
+    return __.testo("#ultimo-export") === "Non hai ancora fatto un backup." && persistenza.length > 10;
+  })()`),
+);
+await foto("12-impostazioni", true);
+
+let backupScaricato;
+await prova(
+  "CA-7.1 export JSON: stesso contenuto del database, data dell'ultimo backup",
+  async () => {
+    await v(
+      `(async () => { __.clic("#esporta-json"); await __.pausa(500); return true; })()`,
+    );
+    backupScaricato = await attendiDownload("bilancio-backup-");
+    const nelDatabase = await v(
+      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+    );
+    const uguale = JSON.stringify(JSON.parse(backupScaricato)) === nelDatabase;
+    const ultimo = await v(`__.testo("#ultimo-export")`);
+    return uguale && /^Ultimo backup: \d{2}\/\d{2}\/\d{4}\.$/.test(ultimo)
+      ? true
+      : { uguale, ultimo };
+  },
+);
+
+await prova("CA-7.4 export CSV con BOM e intestazione italiana", async () => {
+  await v(
+    `(async () => { __.clic("#esporta-csv"); await __.pausa(500); return true; })()`,
+  );
+  const csv = await attendiDownload("bilancio-movimenti-");
+  return csv.startsWith("﻿Data;Tipo;Categoria;Importo (€);Descrizione")
+    ? true
+    : csv.slice(0, 80);
+});
+
+async function importaFile(nome, contenuto) {
+  const percorso = join(cartellaDownload, nome);
+  writeFileSync(percorso, contenuto);
+  await v(
+    `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
+  );
+  await sessione.scegliFile("#file-importa", percorso);
+  await attesa(600);
+}
+
+await prova(
+  "CA-7.2 file con un record non valido: rifiutato per intero, dati invariati",
+  async () => {
+    const dati = JSON.parse(backupScaricato);
+    dati.movimenti[2].importoCent = -5;
+    const prima = await v(
+      `(async () => (await (await __.storage()).elencaMovimenti()).length)()`,
+    );
+    await importaFile("rotto.json", JSON.stringify(dati));
+    const r = await v(`(async () => ({
+    errori: __.visibile("#errori-import") ? __.testo("#errori-import") : "",
+    dialogo: __.el("#dialogo-conferma").open,
+    numero: (await (await __.storage()).elencaMovimenti()).length,
+  }))()`);
+    return r.errori.includes("Movimento n. 3") &&
+      !r.dialogo &&
+      r.numero === prima
+      ? true
+      : r;
+  },
+);
+
+await prova("CA-7.2 file non JSON rifiutato", async () => {
+  await importaFile("testo.json", "non sono un backup");
+  const errori = await v(`__.testo("#errori-import")`);
+  return errori.includes("non è un file JSON valido") ? true : errori;
+});
+
+const ridotto = (() => {
+  const dati = JSON.parse(
+    readFileSync(new URL("../data/esempio.json", import.meta.url), "utf8"),
+  );
+  dati.movimenti = dati.movimenti.slice(0, 5);
+  return JSON.stringify(dati);
+})();
+
+await prova("CA-7.3 import valido annullato: dati invariati", async () => {
+  await importaFile("valido.json", ridotto);
+  const r = await v(`(async () => {
+    const testo = __.testo("#conferma-testo");
+    const aperto = __.el("#dialogo-conferma").open;
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Annulla").click();
+    await __.pausa(400);
+    return { testo, aperto, numero: (await (await __.storage()).elencaMovimenti()).length };
+  })()`);
+  return r.aperto && r.testo.includes("(5 movimenti)") && r.numero > 5
+    ? true
+    : r;
+});
+await importaFile("valido.json", ridotto);
+await foto("13-conferma-import");
+
+await prova(
+  "import valido confermato: i dati diventano quelli del file",
+  async () => {
+    const r = await v(`(async () => {
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600);
+    return (await (await __.storage()).elencaMovimenti()).length;
+  })()`);
+    return r === 5 ? true : r;
+  },
+);
+
+await prova(
+  "ripristino del backup scaricato prima (CA-7.1 su browser con altri dati)",
+  async () => {
+    await importaFile("ripristino.json", backupScaricato);
+    await v(`(async () => {
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600); return true;
+  })()`);
+    const nelDatabase = await v(
+      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+    );
+    return nelDatabase === JSON.stringify(JSON.parse(backupScaricato));
+  },
+);
 
 // ---------------------------------------------------------------- lingua e navigazione
 

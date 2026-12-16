@@ -20,7 +20,7 @@ definitivi sono una domanda aperta di `SPEC.md` (§8).
 
 ## Stato del progetto
 
-Fase attuale: **2 — statistiche e grafici**.
+Fase attuale: **3 — backup e persistenza**.
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -78,6 +78,7 @@ bilancio-app/
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
 │   ├── ui-categorie.js    # schermata Categorie
 │   ├── ui-statistiche.js  # schermata Statistiche
+│   ├── ui-backup.js       # export/import dall'interfaccia, promemoria, persistenza
 │   └── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
 ├── vendor/            # librerie esterne copiate in locale
 ├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
@@ -155,6 +156,10 @@ Regole:
   nelle impostazioni.
 - Senza accesso Google, l'app ricorda di fare un backup (es. ultimo export più vecchio di 30 giorni).
 - L'import sostituisce tutti i dati: chiedere conferma e suggerire prima un export.
+  Il file viene controllato per intero (`erroriFile` in `model.js`, max 10 MB): se anche un solo
+  record non è valido si rifiuta tutto. `sostituisciTutto` lo ricontrolla prima di scrivere.
+- CSV per Excel: solo movimenti non eliminati, UTF-8 con BOM; in italiano `;` e virgola decimale,
+  in inglese `,` e punto; uscite con il meno; testi che iniziano con `= + - @` preceduti da `'`.
 
 ## Sincronizzazione con Google Drive (fase 5)
 
