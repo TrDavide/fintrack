@@ -1,0 +1,386 @@
+// Tutti i testi dell'interfaccia, in italiano e in inglese, e la formattazione
+// di importi e date secondo la lingua scelta. Nessun altro modulo contiene testi.
+
+import { ePredefinita } from "./model.js";
+
+export const LINGUE = ["it", "en"];
+export const LINGUA_PREDEFINITA = "it";
+
+const LOCALE = { it: "it-IT", en: "en-GB" };
+
+const TESTI = {
+  it: {
+    "app.titolo": "Bilancio",
+    "app.chiudi": "Chiudi",
+    "errore.avvio":
+      "Impossibile aprire il database del browser. Se stai usando la navigazione privata, prova con una finestra normale.",
+    "errore.salvataggio": "Impossibile salvare. Riprova.",
+    "errore.lettura": "Impossibile leggere i dati. Riprova.",
+
+    "nav.principale": "Navigazione principale",
+    "nav.movimenti": "Movimenti",
+    "nav.statistiche": "Statistiche",
+    "nav.categorie": "Categorie",
+    "nav.impostazioni": "Impostazioni",
+
+    "benvenuto.titolo": "Benvenuto in Bilancio",
+    "benvenuto.testo":
+      "Registra entrate e uscite, organizzale per categoria e guarda dove vanno i tuoi soldi.",
+    "benvenuto.privacy":
+      "I tuoi dati restano in questo browser: noi non li vediamo.",
+    "benvenuto.link-privacy": "Come trattiamo i dati",
+    "benvenuto.inizia": "Inizia",
+
+    "lingua.etichetta": "Lingua",
+    "lingua.it": "Italiano",
+    "lingua.en": "English",
+
+    "riepilogo.titolo": "Riepilogo del mese",
+    "riepilogo.entrate": "Entrate",
+    "riepilogo.uscite": "Uscite",
+    "riepilogo.saldo": "Saldo",
+
+    "movimenti.titolo": "Movimenti",
+    "movimenti.mese-precedente": "Mese precedente",
+    "movimenti.mese-successivo": "Mese successivo",
+    "movimenti.vuoto": "Tocca + per aggiungere il tuo primo movimento",
+    "movimenti.vuoto-mese": "Nessun movimento in questo mese.",
+    "movimenti.aggiungi": "Aggiungi movimento",
+    "movimenti.apri": "Modifica: {categoria}, {importo}",
+
+    "tipo.uscita": "Uscita",
+    "tipo.entrata": "Entrata",
+
+    "modulo.titolo-nuovo": "Nuovo movimento",
+    "modulo.titolo-modifica": "Modifica movimento",
+    "modulo.tipo": "Tipo",
+    "modulo.importo": "Importo (€)",
+    "modulo.data": "Data",
+    "modulo.categoria": "Categoria",
+    "modulo.scegli-categoria": "Scegli una categoria",
+    "modulo.descrizione": "Descrizione (facoltativa)",
+    "modulo.salva": "Salva",
+    "modulo.annulla": "Annulla",
+    "modulo.elimina": "Elimina",
+    "modulo.duplica": "Duplica",
+
+    "importo.vuoto": "Inserisci un importo.",
+    "importo.formato":
+      "Scrivi l'importo come 45,50: al massimo 2 decimali, senza punti delle migliaia.",
+    "importo.zero": "L'importo deve essere maggiore di zero.",
+    "importo.troppo": "L'importo massimo è 9.999.999,99 €.",
+    "data.non-valida": "Inserisci una data valida.",
+    "data.fuori-intervallo": "La data deve essere tra il {min} e il {max}.",
+    "categoria.mancante": "Scegli una categoria.",
+    "categoria.tipo-diverso": "Scegli una categoria.",
+    "descrizione.non-valida": "Descrizione non valida.",
+    "descrizione.troppo-lunga": "Al massimo 200 caratteri.",
+    "tipo.non-valido": "Scegli entrata o uscita.",
+    "nome.vuoto": "Inserisci un nome.",
+    "nome.troppo-lungo": "Al massimo 30 caratteri.",
+    "nome.doppio": "Esiste già una categoria con questo nome.",
+    "colore.non-valido": "Scegli un colore.",
+
+    "avviso.salvato": "Movimento salvato",
+    "avviso.eliminato": "Movimento eliminato",
+    "avviso.annulla": "Annulla",
+    "avviso.categoria-salvata": "Categoria salvata",
+    "avviso.categoria-eliminata": "Categoria eliminata",
+
+    "categorie.titolo": "Categorie",
+    "categorie.uscite": "Uscite",
+    "categorie.entrate": "Entrate",
+    "categorie.aggiungi-uscita": "Aggiungi categoria di uscita",
+    "categorie.aggiungi-entrata": "Aggiungi categoria di entrata",
+    "categorie.modifica": "Modifica {nome}",
+
+    "modulo-cat.titolo-nuova": "Nuova categoria",
+    "modulo-cat.titolo-modifica": "Modifica categoria",
+    "modulo-cat.nome": "Nome",
+    "modulo-cat.colore": "Colore",
+    "modulo-cat.tipo": "Tipo",
+    "modulo-cat.tipo-fisso":
+      "Il tipo di una categoria esistente non si può cambiare.",
+    "modulo-cat.elimina": "Elimina categoria",
+
+    "elimina-cat.titolo": "Eliminare «{nome}»?",
+    "elimina-cat.testo": "La categoria non è usata da nessun movimento.",
+    "elimina-cat.usata.one": "Usata da 1 movimento.",
+    "elimina-cat.usata.other": "Usata da {n} movimenti.",
+    "elimina-cat.sposta-in": "Per eliminarla, sposta i movimenti in:",
+    "elimina-cat.sposta": "Sposta ed elimina",
+    "elimina-cat.ultima":
+      "È l'ultima categoria di questo tipo: non si può eliminare.",
+    "elimina-cat.conferma": "Elimina",
+
+    "colore.1": "Blu",
+    "colore.2": "Arancio",
+    "colore.3": "Acqua",
+    "colore.4": "Giallo",
+    "colore.5": "Magenta",
+    "colore.6": "Verde",
+    "colore.7": "Viola",
+    "colore.8": "Rosso",
+    "colore.9": "Marrone",
+    "colore.10": "Ardesia",
+    "colore.11": "Lampone",
+    "colore.12": "Grigio",
+
+    "statistiche.titolo": "Statistiche",
+    "statistiche.presto": "Le statistiche arrivano nella prossima versione.",
+
+    "impostazioni.titolo": "Impostazioni",
+    "impostazioni.lingua-aiuto": "La scelta vale solo su questo dispositivo.",
+
+    "categoria.casa": "Casa e affitto",
+    "categoria.bollette": "Bollette",
+    "categoria.spesa": "Spesa alimentare",
+    "categoria.trasporti": "Trasporti",
+    "categoria.ristoranti": "Ristoranti e bar",
+    "categoria.salute": "Salute",
+    "categoria.svago": "Svago",
+    "categoria.abbigliamento": "Abbigliamento",
+    "categoria.regali": "Regali",
+    "categoria.altro-uscita": "Altro",
+    "categoria.stipendio": "Stipendio",
+    "categoria.rimborsi": "Rimborsi",
+    "categoria.regali-ricevuti": "Regali ricevuti",
+    "categoria.vendite": "Vendite",
+    "categoria.altro-entrata": "Altro",
+  },
+
+  en: {
+    "app.titolo": "Bilancio",
+    "app.chiudi": "Close",
+    "errore.avvio":
+      "Unable to open the browser database. If you are in private browsing, try a normal window.",
+    "errore.salvataggio": "Unable to save. Please try again.",
+    "errore.lettura": "Unable to read the data. Please try again.",
+
+    "nav.principale": "Main navigation",
+    "nav.movimenti": "Transactions",
+    "nav.statistiche": "Statistics",
+    "nav.categorie": "Categories",
+    "nav.impostazioni": "Settings",
+
+    "benvenuto.titolo": "Welcome to Bilancio",
+    "benvenuto.testo":
+      "Record income and expenses, organise them by category and see where your money goes.",
+    "benvenuto.privacy": "Your data stays in this browser: we never see it.",
+    "benvenuto.link-privacy": "How we handle your data",
+    "benvenuto.inizia": "Get started",
+
+    "lingua.etichetta": "Language",
+    "lingua.it": "Italiano",
+    "lingua.en": "English",
+
+    "riepilogo.titolo": "Month summary",
+    "riepilogo.entrate": "Income",
+    "riepilogo.uscite": "Expenses",
+    "riepilogo.saldo": "Balance",
+
+    "movimenti.titolo": "Transactions",
+    "movimenti.mese-precedente": "Previous month",
+    "movimenti.mese-successivo": "Next month",
+    "movimenti.vuoto": "Tap + to add your first transaction",
+    "movimenti.vuoto-mese": "No transactions this month.",
+    "movimenti.aggiungi": "Add transaction",
+    "movimenti.apri": "Edit: {categoria}, {importo}",
+
+    "tipo.uscita": "Expense",
+    "tipo.entrata": "Income",
+
+    "modulo.titolo-nuovo": "New transaction",
+    "modulo.titolo-modifica": "Edit transaction",
+    "modulo.tipo": "Type",
+    "modulo.importo": "Amount (€)",
+    "modulo.data": "Date",
+    "modulo.categoria": "Category",
+    "modulo.scegli-categoria": "Choose a category",
+    "modulo.descrizione": "Description (optional)",
+    "modulo.salva": "Save",
+    "modulo.annulla": "Cancel",
+    "modulo.elimina": "Delete",
+    "modulo.duplica": "Duplicate",
+
+    "importo.vuoto": "Enter an amount.",
+    "importo.formato":
+      "Write the amount like 45.50: at most 2 decimals, no thousands separators.",
+    "importo.zero": "The amount must be greater than zero.",
+    "importo.troppo": "The maximum amount is €9,999,999.99.",
+    "data.non-valida": "Enter a valid date.",
+    "data.fuori-intervallo": "The date must be between {min} and {max}.",
+    "categoria.mancante": "Choose a category.",
+    "categoria.tipo-diverso": "Choose a category.",
+    "descrizione.non-valida": "Invalid description.",
+    "descrizione.troppo-lunga": "At most 200 characters.",
+    "tipo.non-valido": "Choose income or expense.",
+    "nome.vuoto": "Enter a name.",
+    "nome.troppo-lungo": "At most 30 characters.",
+    "nome.doppio": "A category with this name already exists.",
+    "colore.non-valido": "Choose a colour.",
+
+    "avviso.salvato": "Transaction saved",
+    "avviso.eliminato": "Transaction deleted",
+    "avviso.annulla": "Undo",
+    "avviso.categoria-salvata": "Category saved",
+    "avviso.categoria-eliminata": "Category deleted",
+
+    "categorie.titolo": "Categories",
+    "categorie.uscite": "Expenses",
+    "categorie.entrate": "Income",
+    "categorie.aggiungi-uscita": "Add expense category",
+    "categorie.aggiungi-entrata": "Add income category",
+    "categorie.modifica": "Edit {nome}",
+
+    "modulo-cat.titolo-nuova": "New category",
+    "modulo-cat.titolo-modifica": "Edit category",
+    "modulo-cat.nome": "Name",
+    "modulo-cat.colore": "Colour",
+    "modulo-cat.tipo": "Type",
+    "modulo-cat.tipo-fisso":
+      "The type of an existing category cannot be changed.",
+    "modulo-cat.elimina": "Delete category",
+
+    "elimina-cat.titolo": "Delete “{nome}”?",
+    "elimina-cat.testo": "No transaction uses this category.",
+    "elimina-cat.usata.one": "Used by 1 transaction.",
+    "elimina-cat.usata.other": "Used by {n} transactions.",
+    "elimina-cat.sposta-in": "To delete it, move the transactions to:",
+    "elimina-cat.sposta": "Move and delete",
+    "elimina-cat.ultima":
+      "This is the last category of this type: it cannot be deleted.",
+    "elimina-cat.conferma": "Delete",
+
+    "colore.1": "Blue",
+    "colore.2": "Orange",
+    "colore.3": "Aqua",
+    "colore.4": "Yellow",
+    "colore.5": "Magenta",
+    "colore.6": "Green",
+    "colore.7": "Violet",
+    "colore.8": "Red",
+    "colore.9": "Brown",
+    "colore.10": "Slate",
+    "colore.11": "Raspberry",
+    "colore.12": "Grey",
+
+    "statistiche.titolo": "Statistics",
+    "statistiche.presto": "Statistics are coming in the next version.",
+
+    "impostazioni.titolo": "Settings",
+    "impostazioni.lingua-aiuto": "This choice applies to this device only.",
+
+    "categoria.casa": "Home and rent",
+    "categoria.bollette": "Bills",
+    "categoria.spesa": "Groceries",
+    "categoria.trasporti": "Transport",
+    "categoria.ristoranti": "Restaurants and bars",
+    "categoria.salute": "Health",
+    "categoria.svago": "Leisure",
+    "categoria.abbigliamento": "Clothing",
+    "categoria.regali": "Gifts",
+    "categoria.altro-uscita": "Other",
+    "categoria.stipendio": "Salary",
+    "categoria.rimborsi": "Refunds",
+    "categoria.regali-ricevuti": "Gifts received",
+    "categoria.vendite": "Sales",
+    "categoria.altro-entrata": "Other",
+  },
+};
+
+let lingua = LINGUA_PREDEFINITA;
+
+export function impostaLingua(nuova) {
+  lingua = LINGUE.includes(nuova) ? nuova : LINGUA_PREDEFINITA;
+}
+
+export function linguaCorrente() {
+  return lingua;
+}
+
+/** Testo per `chiave` nella lingua corrente, con i segnaposto {nome} sostituiti. */
+export function t(chiave, parametri = {}) {
+  const modello = TESTI[lingua][chiave] ?? TESTI.it[chiave] ?? chiave;
+  return modello.replace(/\{(\w+)\}/g, (intero, nome) =>
+    nome in parametri ? String(parametri[nome]) : intero,
+  );
+}
+
+/** Come `t`, scegliendo la forma singolare o plurale in base a `n`. */
+export function tPlurale(chiave, n) {
+  const forma = new Intl.PluralRules(LOCALE[lingua]).select(n);
+  const completa = `${chiave}.${forma === "one" ? "one" : "other"}`;
+  return t(completa, { n });
+}
+
+/** Nome mostrato di una categoria: tradotto per le predefinite non rinominate. */
+export function nomeCategoria(c) {
+  if (ePredefinita(c.id) && !c.rinominata) return t(`categoria.${c.id}`);
+  return c.nome;
+}
+
+// ---------------------------------------------------------------- formati
+
+const MENO = "−"; // segno meno tipografico
+
+function formatoEuro() {
+  return new Intl.NumberFormat(LOCALE[lingua], {
+    style: "currency",
+    currency: "EUR",
+    useGrouping: "always", // in italiano altrimenti 1234,56 € resta senza punto
+  });
+}
+
+/** Centesimi → "1.234,56 €" (it) o "€1,234.56" (en), senza segno. */
+export function formattaImporto(cent) {
+  return formatoEuro().format(Math.abs(cent) / 100);
+}
+
+/** Importo di un movimento con il segno: "−45,50 €" per le uscite, "+45,50 €" per le entrate. */
+export function formattaMovimento(cent, tipo) {
+  return `${tipo === "uscita" ? MENO : "+"}${formattaImporto(cent)}`;
+}
+
+/** Saldo con il segno del suo valore ("+", "−" o nessuno se zero). */
+export function formattaSaldo(cent) {
+  if (cent === 0) return formattaImporto(0);
+  return `${cent < 0 ? MENO : "+"}${formattaImporto(cent)}`;
+}
+
+function daDataIso(data) {
+  const [anno, mese, giorno] = data.split("-").map(Number);
+  return new Date(Date.UTC(anno, mese - 1, giorno));
+}
+
+/** "2026-12-16" → "16/12/2026" in entrambe le lingue. */
+export function formattaData(data) {
+  return new Intl.DateTimeFormat(LOCALE[lingua], {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(daDataIso(data));
+}
+
+/** "2026-12-16" → "mer 16 dic" (it) o "Wed 16 Dec" (en). */
+export function formattaGiorno(data) {
+  const parti = new Intl.DateTimeFormat(LOCALE[lingua], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).formatToParts(daDataIso(data));
+  const valore = (tipo) =>
+    (parti.find((p) => p.type === tipo)?.value ?? "").replace(".", "");
+  return `${valore("weekday")} ${valore("day")} ${valore("month")}`;
+}
+
+/** "2026-12" → "dicembre 2026" (it) o "December 2026" (en). */
+export function formattaMese(mese) {
+  return new Intl.DateTimeFormat(LOCALE[lingua], {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(daDataIso(`${mese}-01`));
+}

@@ -1,0 +1,65 @@
+// Schermate Impostazioni e Benvenuto, e scelta della lingua.
+
+import * as storage from "./storage.js";
+import { impostaLingua, linguaCorrente, LINGUE, t } from "./testi.js";
+import { $, applicaTesti, crea, segnalaCambiamento, svuota } from "./ui.js";
+
+/** Applica la lingua salvata (o quella predefinita) a tutta la pagina. */
+export async function caricaLingua() {
+  impostaLingua(await storage.leggiImpostazione("lingua"));
+  applicaLingua();
+}
+
+function applicaLingua() {
+  document.documentElement.lang = linguaCorrente();
+  document.title = t("app.titolo");
+  applicaTesti(document);
+  for (const select of document.querySelectorAll(".scelta-lingua"))
+    riempiLingue(select);
+}
+
+function riempiLingue(select) {
+  svuota(select);
+  for (const lingua of LINGUE) {
+    select.append(
+      crea("option", {
+        testo: t(`lingua.${lingua}`),
+        attributi: { value: lingua },
+      }),
+    );
+  }
+  select.value = linguaCorrente();
+}
+
+async function cambiaLingua(nuova) {
+  impostaLingua(nuova);
+  await storage.salvaImpostazione("lingua", linguaCorrente());
+  applicaLingua();
+  segnalaCambiamento();
+}
+
+// ---------------------------------------------------------------- benvenuto
+
+export async function benvenutoVisto() {
+  return (await storage.leggiImpostazione("benvenutoVisto")) === true;
+}
+
+/** `dopo` è chiamata quando l'utente preme "Inizia". */
+export function preparaBenvenuto(dopo) {
+  $("benvenuto-inizia").addEventListener("click", async () => {
+    await storage.creaCategorieIniziali();
+    await storage.salvaImpostazione("benvenutoVisto", true);
+    dopo();
+  });
+}
+
+// ---------------------------------------------------------------- avvio
+
+export function preparaImpostazioni() {
+  for (const select of document.querySelectorAll(".scelta-lingua")) {
+    select.addEventListener("change", () => cambiaLingua(select.value));
+  }
+}
+
+/** Nulla da aggiornare per ora: i valori sono già impostati da applicaLingua. */
+export async function mostraImpostazioni() {}

@@ -11,8 +11,12 @@ Principi fondamentali:
   cartella nascosta riservata all'app (`appDataFolder`).
 - **Nessun server nostro:** noi sviluppatori non riceviamo né conserviamo i dati degli utenti,
   e un utente non può vedere quelli di un altro.
+- **Italiano e inglese:** interfaccia in italiano (predefinita) con la possibilità di passare
+  all'inglese. Tutti i testi stanno in `js/testi.js`.
 
 Organizzazione GitHub: `project-moneytracking`, repository `bilancio-app` (pubblica, solo codice).
+Nota: il lavoro si sta facendo nella repository `fintrack`, oggi privata; nome e visibilità
+definitivi sono una domanda aperta di `SPEC.md` (§8).
 
 ## Stato del progetto
 
@@ -37,7 +41,8 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
 - Pico CSS v2 per lo stile; `css/style.css` solo per le aggiunte.
 - Chart.js v4 per i grafici.
 - Day.js con il plugin `isoWeek` (settimane da lunedì a domenica).
-- Importi formattati con `Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })`.
+- Importi formattati con `Intl.NumberFormat` in `it-IT` o `en-GB` secondo la lingua, sempre in euro
+  (`style: 'currency', currency: 'EUR', useGrouping: 'always'`). Tutto in `js/testi.js`.
 - Fase 5: Google Identity Services (token model, `google.accounts.oauth2.initTokenClient`)
   e Drive API v3 chiamata con `fetch` (niente `gapi`).
 - Le librerie sono copiate in `vendor/` (versioni annotate in `vendor/VERSIONI.md`).
@@ -53,8 +58,10 @@ bilancio-app/
 ├── privacy.html       # dove finiscono i dati e come cancellarli
 ├── .nojekyll          # Pages serve i file senza elaborarli
 ├── css/style.css
+├── icone/             # icona dell'app (SVG)
 ├── js/
 │   ├── main.js        # avvio e navigazione tra le schermate
+│   ├── testi.js       # testi in italiano e inglese, formati di importi e date
 │   ├── config.js      # Client ID OAuth (pubblico, non è un segreto)
 │   ├── storage.js     # unico punto di accesso a IndexedDB
 │   ├── model.js       # validazione di movimenti, categorie e file importati/scaricati
@@ -64,9 +71,15 @@ bilancio-app/
 │   ├── auth.js        # accesso con Google, token in memoria
 │   ├── sync.js        # sincronizzazione con Google Drive (appDataFolder)
 │   ├── merge.js       # unione dei dati tra dispositivi (funzioni pure)
-│   └── ui.js          # form, tabelle, filtri
+│   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
+│   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
+│   ├── ui-categorie.js    # schermata Categorie
+│   └── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
 ├── vendor/            # librerie esterne copiate in locale
 ├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
+├── test/              # test delle funzioni pure (node --test)
+├── strumenti/         # prova nel browser (Chrome senza finestra), solo per sviluppo
+├── package.json       # solo per i test: nessuna dipendenza, nessun build
 ├── .gitignore         # include CLAUDE.local.md
 └── README.md
 ```
@@ -74,14 +87,17 @@ bilancio-app/
 ## Modello dei dati
 
 Database IndexedDB `bilancio`, tabelle Dexie:
-`movimenti: 'id, data, tipo, categoriaId, aggiornatoIl'` e `categorie: 'id, tipo, aggiornatoIl'`.
+`movimenti: 'id, data, tipo, categoriaId, aggiornatoIl'`, `categorie: 'id, tipo, aggiornatoIl'` e
+`impostazioni: 'chiave'` (preferenze di questo dispositivo: lingua, benvenuto visto, ultimo export…;
+non vanno nel backup e non si sincronizzano).
 
 ```json
 {
   "versione": 1,
   "categorie": [
     {
-      "id": "aff", "nome": "Affitto", "tipo": "uscita", "colore": "#e76f51",
+      "id": "casa", "nome": "Casa e affitto", "tipo": "uscita", "colore": "#257de0",
+      "rinominata": false, "creatoIl": "2026-12-16T11:08:00Z",
       "aggiornatoIl": "2026-12-16T11:08:00Z", "eliminato": false
     }
   ],
@@ -91,7 +107,7 @@ Database IndexedDB `bilancio`, tabelle Dexie:
       "data": "2026-12-16",
       "tipo": "uscita",
       "importoCent": 4550,
-      "categoriaId": "aff",
+      "categoriaId": "casa",
       "descrizione": "Quota dicembre",
       "creatoIl": "2026-12-16T11:08:00Z",
       "aggiornatoIl": "2026-12-16T11:08:00Z",
@@ -113,6 +129,9 @@ Regole:
   `aggiornatoIl`, non cancellare il record. Serve perché gli altri dispositivi vengano a saperlo.
   Elenchi, statistiche ed export CSV ignorano i record eliminati.
 - I movimenti puntano alla categoria con `categoriaId`, mai con il nome.
+- Le categorie predefinite hanno `id` fissi (es. `casa`, `stipendio`). Finché `rinominata` è
+  `false` il nome mostrato è la traduzione in `testi.js` (`nome` conserva quello italiano);
+  quando l'utente cambia il nome si salva il suo e `rinominata` diventa `true`.
 - `tipo` vale solo `"entrata"` o `"uscita"`; una categoria ha lo stesso tipo dei suoi movimenti.
 - Una categoria usata da almeno un movimento non eliminato non si può eliminare.
 - Se il formato cambia, aumentare `versione` e gestire la migrazione (Dexie `version().upgrade()`
@@ -124,7 +143,10 @@ Regole:
   IndexedDB o localStorage.
   Funzioni: `elencaMovimenti()`, `aggiungiMovimento(m)`, `aggiornaMovimento(m)`,
   `eliminaMovimento(id)`, `elencaCategorie()`, `salvaCategoria(c)`, `eliminaCategoria(id)`,
-  `esportaTutto()`, `sostituisciTutto(dati)`, `richiediPersistenza()`.
+  `esportaTutto()`, `sostituisciTutto(dati)`, `richiediPersistenza()`; inoltre
+  `ripristinaMovimento(id)`, `creaCategorieIniziali()`, `spostaEdEliminaCategoria(daId, aId)`,
+  `leggiImpostazione(chiave)`, `salvaImpostazione(chiave, valore)`.
+- `storage.js` valida ogni record con `model.js` prima di salvarlo.
 - Dopo il primo salvataggio chiamare `navigator.storage.persist()` e mostrare l'esito
   nelle impostazioni.
 - Senza accesso Google, l'app ricorda di fare un backup (es. ultimo export più vecchio di 30 giorni).
@@ -194,8 +216,12 @@ e assenza di XSS sono la priorità.
   Non aprire `index.html` con un doppio clic: con `file://` i moduli ES non si caricano.
   Per provare l'accesso Google in locale, l'indirizzo locale (es. `http://localhost:5500`)
   deve essere tra le origini autorizzate del Client ID.
+- Test delle funzioni pure: `npm test` (oppure `node --test "test/*.test.js"`), nessuna dipendenza.
+- Prova nel browser con i criteri di `SPEC.md`: avviare il server (`python3 -m http.server 8123`)
+  e poi `node strumenti/prova-browser.js http://localhost:8123/ screenshot` (serve Chrome).
 - Prima di ogni sessione: `git pull`.
-- Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`.
+- Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`,
+  salvo richiesta esplicita di Alessandro nella sessione (anche per il codice dell'app).
 - Commit piccoli, messaggi in italiano all'imperativo (es. "Aggiungi grafico per categoria").
 - Ogni modifica arriva su `main` con una Pull Request approvata dall'altro socio.
 - Una funzionalità alla volta, verificata nel browser prima di passare alla successiva.
