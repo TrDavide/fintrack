@@ -1,0 +1,226 @@
+// Unico punto di accesso ai dati locali (IndexedDB tramite Dexie).
+// Nessun altro modulo usa IndexedDB o localStorage.
+
+import Dexie from "../vendor/dexie.mjs";
+import {
+  creaCategoriePredefinite,
+  contaUsi,
+  dataLocale,
+  erroriCategoria,
+  erroriMovimento,
+  eUltimaDelTipo,
+  VERSIONE_FORMATO,
+} from "./model.js";
+
+const db = new Dexie("bilancio");
+
+db.version(1).stores({
+  movimenti: "id, data, tipo, categoriaId, aggiornatoIl",
+  categorie: "id, tipo, aggiornatoIl",
+  // Preferenze di questo dispositivo: non vanno nel backup e non si sincronizzano.
+  impostazioni: "chiave",
+});
+
+function adesso() {
+  return new Date().toISOString();
+}
+
+function oggi() {
+  return dataLocale(new Date());
+}
+
+/** Errore di validazione: `dettagli` è l'elenco delle chiavi di errore. */
+export class ErroreDati extends Error {
+  constructor(dettagli) {
+    super(`Dati non validi: ${dettagli.join(", ")}`);
+    this.name = "ErroreDati";
+    this.dettagli = dettagli;
+  }
+}
+
+export async function apri() {
+  await db.open();
+}
+
+// ---------------------------------------------------------------- movimenti
+
+export async function elencaMovimenti() {
+  return db.movimenti.toArray();
+}
+
+async function salvaMovimentoValidato(m) {
+  const categorie = await db.categorie.toArray();
+  const errori = erroriMovimento(m, categorie, oggi());
+  if (errori.length > 0) throw new ErroreDati(errori);
+  await db.movimenti.put(m);
+  return m;
+}
+
+/** `dati`: { tipo, importoCent, data, categoriaId, descrizione }. */
+export async function aggiungiMovimento(dati) {
+  const ora = adesso();
+  const m = {
+    id: crypto.randomUUID(),
+    data: dati.data,
+    tipo: dati.tipo,
+    importoCent: dati.importoCent,
+    categoriaId: dati.categoriaId,
+    descrizione: dati.descrizione,
+    creatoIl: ora,
+    aggiornatoIl: ora,
+    eliminato: false,
+  };
+  return salvaMovimentoValidato(m);
+}
+
+/** Aggiorna i campi modificabili di un movimento esistente. */
+export async function aggiornaMovimento(m) {
+  const esistente = await db.movimenti.get(m.id);
+  if (!esistente) throw new ErroreDati(["movimento.inesistente"]);
+  const aggiornato = {
+    ...esistente,
+    data: m.data,
+    tipo: m.tipo,
+    importoCent: m.importoCent,
+    categoriaId: m.categoriaId,
+    descrizione: m.descrizione,
+    aggiornatoIl: adesso(),
+  };
+  return salvaMovimentoValidato(aggiornato);
+}
+
+async function impostaEliminato(tabella, id, eliminato) {
+  const esistente = await tabella.get(id);
+  if (!esistente) throw new ErroreDati(["record.inesistente"]);
+  await tabella.update(id, { eliminato, aggiornatoIl: adesso() });
+}
+
+/** Eliminazione logica. */
+export async function eliminaMovimento(id) {
+  await impostaEliminato(db.movimenti, id, true);
+}
+
+/** Annulla l'eliminazione logica. */
+export async function ripristinaMovimento(id) {
+  await impostaEliminato(db.movimenti, id, false);
+}
+
+// ---------------------------------------------------------------- categorie
+
+export async function elencaCategorie() {
+  return db.categorie.toArray();
+}
+
+/** Crea le categorie predefinite se non ce n'è ancora nessuna. */
+export async function creaCategorieIniziali() {
+  await db.transaction("rw", db.categorie, async () => {
+    if ((await db.categorie.count()) > 0) return;
+    await db.categorie.bulkPut(creaCategoriePredefinite(adesso()));
+  });
+}
+
+/**
+ * Crea o aggiorna una categoria. `dati`: { id?, nome?, tipo, colore }.
+ * Per una categoria esistente `nome` è undefined se l'utente non l'ha cambiato:
+ * così una predefinita resta tradotta. Il tipo di una categoria esistente non cambia.
+ */
+export async function salvaCategoria(dati) {
+  const ora = adesso();
+  const esistente = dati.id ? await db.categorie.get(dati.id) : undefined;
+  if (dati.id && !esistente) throw new ErroreDati(["categoria.inesistente"]);
+  const c = esistente
+    ? {
+        ...esistente,
+        nome: dati.nome === undefined ? esistente.nome : dati.nome.trim(),
+        colore: dati.colore,
+        rinominata: esistente.rinominata || dati.nome !== undefined,
+        aggiornatoIl: ora,
+      }
+    : {
+        id: crypto.randomUUID(),
+        nome: String(dati.nome ?? "").trim(),
+        tipo: dati.tipo,
+        colore: dati.colore,
+        rinominata: false,
+        creatoIl: ora,
+        aggiornatoIl: ora,
+        eliminato: false,
+      };
+  const errori = erroriCategoria(c);
+  if (errori.length > 0) throw new ErroreDati(errori);
+  await db.categorie.put(c);
+  return c;
+}
+
+/** Eliminazione logica; rifiutata se la categoria è usata o è l'ultima del suo tipo. */
+export async function eliminaCategoria(id) {
+  await db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const categoria = await db.categorie.get(id);
+    if (!categoria) throw new ErroreDati(["categoria.inesistente"]);
+    const categorie = await db.categorie.toArray();
+    if (eUltimaDelTipo(categoria, categorie))
+      throw new ErroreDati(["categoria.ultima"]);
+    const movimenti = await db.movimenti
+      .where("categoriaId")
+      .equals(id)
+      .toArray();
+    if (contaUsi(id, movimenti) > 0) throw new ErroreDati(["categoria.usata"]);
+    await db.categorie.update(id, { eliminato: true, aggiornatoIl: adesso() });
+  });
+}
+
+/** Sposta tutti i movimenti di `daId` in `aId` (stesso tipo) ed elimina `daId`. */
+export async function spostaEdEliminaCategoria(daId, aId) {
+  await db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const da = await db.categorie.get(daId);
+    const a = await db.categorie.get(aId);
+    if (!da || !a || a.eliminato || da.id === a.id || da.tipo !== a.tipo) {
+      throw new ErroreDati(["categoria.destinazione"]);
+    }
+    const ora = adesso();
+    await db.movimenti
+      .where("categoriaId")
+      .equals(daId)
+      .modify({ categoriaId: aId, aggiornatoIl: ora });
+    await db.categorie.update(daId, { eliminato: true, aggiornatoIl: ora });
+  });
+}
+
+// ---------------------------------------------------------------- tutto
+
+/** Tutti i dati nel formato di backup e di Drive. */
+export async function esportaTutto() {
+  const [categorie, movimenti] = await Promise.all([
+    db.categorie.toArray(),
+    db.movimenti.toArray(),
+  ]);
+  return { versione: VERSIONE_FORMATO, categorie, movimenti };
+}
+
+/** Sostituisce tutti i dati. `dati` deve essere già stato validato. */
+export async function sostituisciTutto(dati) {
+  await db.transaction("rw", db.categorie, db.movimenti, async () => {
+    await db.movimenti.clear();
+    await db.categorie.clear();
+    await db.categorie.bulkPut(dati.categorie);
+    await db.movimenti.bulkPut(dati.movimenti);
+  });
+}
+
+/** Chiede al browser di non cancellare i dati quando lo spazio scarseggia. */
+export async function richiediPersistenza() {
+  if (!navigator.storage?.persist) return false;
+  if (await navigator.storage.persisted()) return true;
+  return navigator.storage.persist();
+}
+
+// ---------------------------------------------------------------- impostazioni
+
+export async function leggiImpostazione(chiave, predefinito = undefined) {
+  const riga = await db.impostazioni.get(chiave);
+  return riga ? riga.valore : predefinito;
+}
+
+export async function salvaImpostazione(chiave, valore) {
+  await db.impostazioni.put({ chiave, valore });
+}
