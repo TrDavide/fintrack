@@ -110,12 +110,20 @@ export function dimenticaToken() {
   scadenza = 0;
 }
 
-/** Revoca il permesso dato all'app e dimentica il token. */
+const ATTESA_REVOCA_MS = 5000;
+
+/**
+ * Revoca il permesso dato all'app e dimentica il token. Non resta mai in attesa più di
+ * qualche secondo: se Google non risponde, il token è comunque già dimenticato.
+ */
 export function esci() {
   const daRevocare = token;
   dimenticaToken();
   if (!daRevocare || !scriptPronto()) return Promise.resolve();
-  return new Promise((risolvi) =>
-    google.accounts.oauth2.revoke(daRevocare, () => risolvi()),
-  );
+  return Promise.race([
+    new Promise((risolvi) =>
+      google.accounts.oauth2.revoke(daRevocare, () => risolvi()),
+    ),
+    new Promise((risolvi) => setTimeout(risolvi, ATTESA_REVOCA_MS)),
+  ]);
 }
