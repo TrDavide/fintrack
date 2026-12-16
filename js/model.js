@@ -1,7 +1,9 @@
 // Regole dei dati: validazione di movimenti e categorie, conversione degli importi,
 // categorie predefinite. Solo funzioni pure: niente DOM, niente storage, niente rete.
 
-export const VERSIONE_FORMATO = 1;
+// Versione 2 (fase 7): le categorie hanno `budgetMensileCent` (null oppure centesimi > 0,
+// solo per le uscite). I file della versione 1 si convertono con convertiFile.
+export const VERSIONE_FORMATO = 2;
 
 export const TIPI = ["entrata", "uscita"];
 
@@ -79,6 +81,7 @@ export function creaCategoriePredefinite(adesso = ISTANTE_PREDEFINITE) {
   return CATEGORIE_PREDEFINITE.map((c) => ({
     ...c,
     rinominata: false,
+    budgetMensileCent: null,
     creatoIl: adesso,
     aggiornatoIl: adesso,
     eliminato: false,
@@ -242,6 +245,7 @@ const CAMPI_CATEGORIA = [
   "creatoIl",
   "aggiornatoIl",
   "eliminato",
+  "budgetMensileCent",
 ];
 
 const FORMATO_COLORE = /^#[0-9a-f]{6}$/;
@@ -283,6 +287,22 @@ export function nomeGiaUsato(nome, tipo, idEscluso, categorie, nomeVisibile) {
   );
 }
 
+/**
+ * Budget mensile: null (nessuno) oppure centesimi interi tra 1 e il massimo degli importi,
+ * e solo per le categorie di uscita. Restituisce la chiave dell'errore oppure null.
+ */
+export function erroreBudget(budgetCent, tipo) {
+  if (budgetCent === null) return null;
+  if (
+    !Number.isInteger(budgetCent) ||
+    budgetCent <= 0 ||
+    budgetCent > IMPORTO_MASSIMO_CENT
+  ) {
+    return "budget.non-valido";
+  }
+  return tipo === "uscita" ? null : "budget.solo-uscite";
+}
+
 /** Controllo completo di una categoria (struttura del record). */
 export function erroriCategoria(c) {
   if (!c || typeof c !== "object" || Array.isArray(c))
@@ -299,6 +319,8 @@ export function erroriCategoria(c) {
     errori.push("colore.non-valido");
   }
   if (typeof c.rinominata !== "boolean") errori.push("rinominata.non-valida");
+  if (erroreBudget(c.budgetMensileCent, c.tipo))
+    errori.push("budget.non-valido");
   if (!eTimestampValido(c.creatoIl) || !eTimestampValido(c.aggiornatoIl)) {
     errori.push("timestamp.non-valido");
   }
@@ -332,6 +354,34 @@ const CAMPI_FILE = ["versione", "categorie", "movimenti"];
  * Restituisce l'elenco degli errori: [{ dove: "file"|"categoria"|"movimento", indice, chiave }].
  * Il file è accettato solo se l'elenco è vuoto: niente import a metà.
  */
+/**
+ * Converte un file di una versione precedente nel formato attuale, prima di controllarlo.
+ * Versione 1 → 2: ogni categoria riceve `budgetMensileCent: null`.
+ * Ciò che non riconosce lo lascia com'è: sarà erroriFile a rifiutarlo.
+ */
+export function convertiFile(dati) {
+  if (
+    !dati ||
+    typeof dati !== "object" ||
+    dati.versione !== 1 ||
+    !Array.isArray(dati.categorie)
+  ) {
+    return dati;
+  }
+  return {
+    ...dati,
+    versione: 2,
+    categorie: dati.categorie.map((c) =>
+      c &&
+      typeof c === "object" &&
+      !Array.isArray(c) &&
+      !("budgetMensileCent" in c)
+        ? { ...c, budgetMensileCent: null }
+        : c,
+    ),
+  };
+}
+
 export function erroriFile(dati, oggi) {
   const errore = (chiave) => [{ dove: "file", indice: -1, chiave }];
   if (!dati || typeof dati !== "object" || Array.isArray(dati))

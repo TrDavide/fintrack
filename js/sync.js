@@ -4,7 +4,12 @@
 
 import * as auth from "./auth.js";
 import * as storage from "./storage.js";
-import { DIMENSIONE_MASSIMA_FILE, dataLocale, erroriFile } from "./model.js";
+import {
+  DIMENSIONE_MASSIMA_FILE,
+  convertiFile,
+  dataLocale,
+  erroriFile,
+} from "./model.js";
 import { stessiDati } from "./merge.js";
 
 const API = "https://www.googleapis.com/drive/v3";
@@ -101,7 +106,8 @@ async function scaricaFile(id) {
   }
   let dati;
   try {
-    dati = JSON.parse(testo);
+    // Un file scritto da una versione precedente dell'app si converte prima del controllo.
+    dati = convertiFile(JSON.parse(testo));
   } catch {
     throw new ErroreSincronizzazione("file-non-valido", ["file.non-json"]);
   }

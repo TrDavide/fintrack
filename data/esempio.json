@@ -1,5 +1,5 @@
 {
-  "versione": 1,
+  "versione": 2,
   "categorie": [
     {
       "id": "casa",
@@ -7,6 +7,7 @@
       "tipo": "uscita",
       "colore": "#257de0",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -17,6 +18,7 @@
       "tipo": "uscita",
       "colore": "#f2a600",
       "rinominata": true,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -27,6 +29,7 @@
       "tipo": "uscita",
       "colore": "#008a17",
       "rinominata": false,
+      "budgetMensileCent": 40000,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -37,6 +40,7 @@
       "tipo": "uscita",
       "colore": "#6a4ce2",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -47,6 +51,7 @@
       "tipo": "uscita",
       "colore": "#f47230",
       "rinominata": false,
+      "budgetMensileCent": 2000,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -57,6 +62,7 @@
       "tipo": "uscita",
       "colore": "#ec4647",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -67,6 +73,7 @@
       "tipo": "uscita",
       "colore": "#ee7fac",
       "rinominata": false,
+      "budgetMensileCent": 10000,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -77,6 +84,7 @@
       "tipo": "uscita",
       "colore": "#00b894",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -87,6 +95,7 @@
       "tipo": "uscita",
       "colore": "#8d6e63",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -97,6 +106,7 @@
       "tipo": "uscita",
       "colore": "#8a8a8a",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -107,6 +117,7 @@
       "tipo": "entrata",
       "colore": "#257de0",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -117,6 +128,7 @@
       "tipo": "entrata",
       "colore": "#00b894",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -127,6 +139,7 @@
       "tipo": "entrata",
       "colore": "#8d6e63",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -137,6 +150,7 @@
       "tipo": "entrata",
       "colore": "#f47230",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -147,6 +161,7 @@
       "tipo": "entrata",
       "colore": "#8a8a8a",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false
@@ -157,6 +172,7 @@
       "tipo": "uscita",
       "colore": "#ad1457",
       "rinominata": false,
+      "budgetMensileCent": null,
       "creatoIl": "2026-12-01T09:00:00.000Z",
       "aggiornatoIl": "2026-12-01T09:00:00.000Z",
       "eliminato": false

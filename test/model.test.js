@@ -297,10 +297,10 @@ test("il file di esempio è un backup valido", () => {
 test("file rifiutati per struttura (CA-7.2)", () => {
   assert.deepEqual(chiavi(erroriFile(null, OGGI)), ["file.non-valido"]);
   assert.deepEqual(chiavi(erroriFile([], OGGI)), ["file.non-valido"]);
-  assert.deepEqual(chiavi(erroriFile({ ...esempio(), versione: 2 }, OGGI)), [
+  assert.deepEqual(chiavi(erroriFile({ ...esempio(), versione: 3 }, OGGI)), [
     "file.versione",
   ]);
-  assert.deepEqual(chiavi(erroriFile({ versione: 1, categorie: [] }, OGGI)), [
+  assert.deepEqual(chiavi(erroriFile({ versione: 2, categorie: [] }, OGGI)), [
     "file.non-valido",
   ]);
   assert.deepEqual(chiavi(erroriFile({ ...esempio(), extra: 1 }, OGGI)), [
@@ -351,4 +351,42 @@ test("serve almeno una categoria attiva per tipo", () => {
   dati.categorie = dati.categorie.filter((c) => c.tipo === "uscita");
   dati.movimenti = dati.movimenti.filter((m) => m.tipo === "uscita");
   assert.ok(chiavi(erroriFile(dati, OGGI)).includes("file.senza-categorie"));
+});
+
+// ---------------------------------------------------------------- fase 7: budget e versione 2
+
+import { convertiFile, erroreBudget } from "../js/model.js";
+
+test("budget mensile: null oppure centesimi interi positivi, solo per le uscite", () => {
+  assert.equal(erroreBudget(null, "uscita"), null);
+  assert.equal(erroreBudget(40000, "uscita"), null);
+  assert.equal(erroreBudget(0, "uscita"), "budget.non-valido");
+  assert.equal(erroreBudget(12.5, "uscita"), "budget.non-valido");
+  assert.equal(erroreBudget(1000000000, "uscita"), "budget.non-valido");
+  assert.equal(erroreBudget("100", "uscita"), "budget.non-valido");
+  assert.equal(erroreBudget(5000, "entrata"), "budget.solo-uscite");
+});
+
+test("una categoria senza budgetMensileCent non è valida nella versione 2", () => {
+  const dati = esempio();
+  delete dati.categorie[0].budgetMensileCent;
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("budget.non-valido"));
+  const entrata = esempio();
+  entrata.categorie.find((c) => c.tipo === "entrata").budgetMensileCent = 100;
+  assert.ok(chiavi(erroriFile(entrata, OGGI)).includes("budget.non-valido"));
+});
+
+test("un file della versione 1 si converte e resta valido", () => {
+  const vecchio = esempio();
+  vecchio.versione = 1;
+  for (const c of vecchio.categorie) delete c.budgetMensileCent;
+  assert.deepEqual(chiavi(erroriFile(vecchio, OGGI)), ["file.versione"]);
+  const convertito = convertiFile(vecchio);
+  assert.equal(convertito.versione, 2);
+  assert.ok(convertito.categorie.every((c) => c.budgetMensileCent === null));
+  assert.deepEqual(erroriFile(convertito, OGGI), []);
+  // Ciò che non è un file della versione 1 non viene toccato.
+  assert.equal(convertiFile(null), null);
+  const strano = { versione: 1, categorie: "x" };
+  assert.equal(convertiFile(strano), strano);
 });

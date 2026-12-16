@@ -23,6 +23,22 @@ db.version(1).stores({
   impostazioni: "chiave",
 });
 
+// Versione 2 (fase 7): budget mensile sulle categorie. Stesse tabelle, un campo in più.
+db.version(2)
+  .stores({
+    movimenti: "id, data, tipo, categoriaId, aggiornatoIl",
+    categorie: "id, tipo, aggiornatoIl",
+    impostazioni: "chiave",
+  })
+  .upgrade((tx) =>
+    tx
+      .table("categorie")
+      .toCollection()
+      .modify((c) => {
+        if (!("budgetMensileCent" in c)) c.budgetMensileCent = null;
+      }),
+  );
+
 function adesso() {
   return new Date().toISOString();
 }
@@ -140,9 +156,10 @@ export async function creaCategorieIniziali() {
 }
 
 /**
- * Crea o aggiorna una categoria. `dati`: { id?, nome?, tipo, colore }.
+ * Crea o aggiorna una categoria. `dati`: { id?, nome?, tipo, colore, budgetMensileCent? }.
  * Per una categoria esistente `nome` è undefined se l'utente non l'ha cambiato:
  * così una predefinita resta tradotta. Il tipo di una categoria esistente non cambia.
+ * `budgetMensileCent` undefined lascia il budget com'è; null lo toglie.
  */
 export async function salvaCategoria(dati) {
   const ora = adesso();
@@ -154,6 +171,10 @@ export async function salvaCategoria(dati) {
         nome: dati.nome === undefined ? esistente.nome : dati.nome.trim(),
         colore: dati.colore,
         rinominata: esistente.rinominata || dati.nome !== undefined,
+        budgetMensileCent:
+          dati.budgetMensileCent === undefined
+            ? esistente.budgetMensileCent
+            : dati.budgetMensileCent,
         aggiornatoIl: ora,
       }
     : {
@@ -162,6 +183,7 @@ export async function salvaCategoria(dati) {
         tipo: dati.tipo,
         colore: dati.colore,
         rinominata: false,
+        budgetMensileCent: dati.budgetMensileCent ?? null,
         creatoIl: ora,
         aggiornatoIl: ora,
         eliminato: false,

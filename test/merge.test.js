@@ -38,6 +38,7 @@ function categoria(id, nome, diverso = {}) {
     tipo: "uscita",
     colore: "#ad1457",
     rinominata: false,
+    budgetMensileCent: null,
     creatoIl: "2026-12-01T10:00:00.000Z",
     aggiornatoIl: "2026-12-01T10:00:00.000Z",
     eliminato: false,
@@ -47,7 +48,7 @@ function categoria(id, nome, diverso = {}) {
 
 function dati(movimenti = [], categorieInPiu = []) {
   return {
-    versione: 1,
+    versione: 2,
     categorie: [...creaCategoriePredefinite(), ...categorieInPiu],
     movimenti,
   };
@@ -205,7 +206,7 @@ test("haDatiPropri: le sole predefinite intatte non contano", () => {
 test("stessiDati ignora l'ordine dei record e delle chiavi", () => {
   const a = dati([movimento("a"), movimento("b")]);
   const b = {
-    versione: 1,
+    versione: 2,
     categorie: [...a.categorie].reverse(),
     movimenti: [movimento("b"), { ...movimento("a") }].map((m) =>
       Object.fromEntries(Object.entries(m).reverse()),

@@ -1,7 +1,7 @@
 // Backup: lettura e controllo del file JSON, export CSV, download.
 // Le funzioni che preparano i contenuti sono pure; solo `scarica` e `leggiFile` toccano il browser.
 
-import { DIMENSIONE_MASSIMA_FILE, erroriFile } from "./model.js";
+import { DIMENSIONE_MASSIMA_FILE, convertiFile, erroriFile } from "./model.js";
 import { formattaData, linguaCorrente, nomeCategoria, t } from "./testi.js";
 
 /** Nome del file di backup, es. "bilancio-backup-2026-12-16.json". */
@@ -29,6 +29,7 @@ export function leggiBackup(testo, oggi) {
   } catch {
     return { errori: [{ dove: "file", indice: -1, chiave: "file.non-json" }] };
   }
+  dati = convertiFile(dati); // i backup della versione 1 restano importabili
   const errori = erroriFile(dati, oggi);
   return errori.length > 0 ? { errori } : { dati };
 }
