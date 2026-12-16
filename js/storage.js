@@ -152,6 +152,11 @@ export async function creaCategorieIniziali() {
  * così una predefinita resta tradotta. Il tipo di una categoria esistente non cambia.
  */
 export async function salvaCategoria(dati) {
+  // Lettura e scrittura nella stessa transazione: due salvataggi non si sovrascrivono.
+  return db.transaction("rw", db.categorie, () => salvaCategoriaOra(dati));
+}
+
+async function salvaCategoriaOra(dati) {
   const ora = adesso();
   const esistente = dati.id ? await db.categorie.get(dati.id) : undefined;
   if (dati.id && !esistente) throw new ErroreDati(["categoria.inesistente"]);
