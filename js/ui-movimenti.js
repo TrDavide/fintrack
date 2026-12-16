@@ -45,6 +45,7 @@ const stato = {
   // Movimento in modifica (null = nuovo) e tipo scelto nel modulo.
   inModifica: null,
   tipo: "uscita",
+  salvataggioInCorso: false,
 };
 
 function oggi() {
@@ -136,7 +137,10 @@ function creaRiga(m) {
 
 function cambiaMese(passi) {
   stato.mese = spostaMese(stato.mese, passi);
-  mostraMovimenti();
+  mostraMovimenti().catch((errore) => {
+    console.error(errore);
+    mostraAvviso(t("errore.lettura"));
+  });
 }
 
 // ---------------------------------------------------------------- modulo
@@ -241,11 +245,14 @@ function mostraErrori(errori) {
 
 async function salva(evento) {
   evento.preventDefault();
+  // Un doppio clic su "Salva" non deve creare due movimenti uguali.
+  if (stato.salvataggioInCorso) return;
   const { dati, errori } = leggiModulo();
   if (errori) {
     mostraErrori(errori);
     return;
   }
+  stato.salvataggioInCorso = true;
   try {
     if (stato.inModifica)
       await storage.aggiornaMovimento({ ...dati, id: stato.inModifica.id });
@@ -254,6 +261,8 @@ async function salva(evento) {
     console.error(errore);
     mostraAvviso(t("errore.salvataggio"));
     return;
+  } finally {
+    stato.salvataggioInCorso = false;
   }
   stato.mese = dati.data.slice(0, 7);
   chiudiFinestra($("dialogo-movimento"));
@@ -263,13 +272,25 @@ async function salva(evento) {
 
 async function elimina() {
   const { id } = stato.inModifica;
-  await storage.eliminaMovimento(id);
+  try {
+    await storage.eliminaMovimento(id);
+  } catch (errore) {
+    console.error(errore);
+    mostraAvviso(t("errore.salvataggio"));
+    return;
+  }
   chiudiFinestra($("dialogo-movimento"));
   segnalaCambiamento();
   mostraAvviso(t("avviso.eliminato"), {
     testo: t("avviso.annulla"),
     eseguita: async () => {
-      await storage.ripristinaMovimento(id);
+      try {
+        await storage.ripristinaMovimento(id);
+      } catch (errore) {
+        console.error(errore);
+        mostraAvviso(t("errore.salvataggio"));
+        return;
+      }
       segnalaCambiamento();
     },
   });

@@ -145,18 +145,25 @@ class Sessione {
     });
   }
 
-  async vai(url) {
+  /** Invia un comando di navigazione e aspetta il caricamento della pagina. */
+  async naviga(metodo, parametri) {
     const caricata = this.attendiCaricamento();
-    await this.invia("Page.navigate", { url });
+    try {
+      await this.invia(metodo, parametri);
+    } catch (errore) {
+      caricata.catch(() => {}); // il caricamento non arriverà: niente errore non gestito dopo
+      throw errore;
+    }
     await caricata;
     await attesa(400);
   }
 
-  async ricarica() {
-    const caricata = this.attendiCaricamento();
-    await this.invia("Page.reload");
-    await caricata;
-    await attesa(400);
+  vai(url) {
+    return this.naviga("Page.navigate", { url });
+  }
+
+  ricarica() {
+    return this.naviga("Page.reload");
   }
 
   /** Esegue `espressione` nella pagina (può contenere await) e ne restituisce il valore. */
@@ -181,8 +188,10 @@ class Sessione {
     const risultato = await this.invia("Runtime.evaluate", {
       expression: codice,
     });
-    if (risultato.exceptionDetails)
-      throw new Error(risultato.exceptionDetails.text);
+    if (risultato.exceptionDetails) {
+      const dettagli = risultato.exceptionDetails;
+      throw new Error(dettagli.exception?.description ?? dettagli.text);
+    }
   }
 
   async dimensioni(larghezza, altezza, telefono) {
@@ -233,20 +242,32 @@ class Sessione {
       });
       return Buffer.from(data, "base64");
     }
-    // Si allunga temporaneamente la finestra fino all'altezza del contenuto.
-    const { cssContentSize } = await this.invia("Page.getLayoutMetrics");
-    const { larghezza, altezza, telefono } = this.misure;
-    await this.impostaMisure(
-      larghezza,
-      Math.ceil(cssContentSize.height),
-      telefono,
+    // Si allunga temporaneamente la finestra fino all'altezza del contenuto,
+    // poi si torna sempre alle misure impostate con `dimensioni` (anche se la foto fallisce).
+    const { cssContentSize, cssLayoutViewport } = await this.invia(
+      "Page.getLayoutMetrics",
     );
-    await attesa(400);
-    const { data } = await this.invia("Page.captureScreenshot", {
-      format: "png",
-    });
-    await this.impostaMisure(larghezza, altezza, telefono);
-    await attesa(200);
+    this.misure ??= {
+      larghezza: cssLayoutViewport.clientWidth,
+      altezza: cssLayoutViewport.clientHeight,
+      telefono: false,
+    };
+    let data;
+    try {
+      await this.impostaMisure(
+        this.misure.larghezza,
+        Math.ceil(cssContentSize.height),
+        this.misure.telefono,
+      );
+      await attesa(400);
+      ({ data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      }));
+    } finally {
+      const { larghezza, altezza, telefono } = this.misure;
+      await this.impostaMisure(larghezza, altezza, telefono);
+      await attesa(200);
+    }
     return Buffer.from(data, "base64");
   }
 }

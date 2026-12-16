@@ -86,6 +86,23 @@ async function aggiungi({
 }
 
 const sessione = await avviaChrome();
+// Se qualcosa si rompe a metà (anche fuori da una prova), Chrome va chiuso comunque.
+// Se anche la chiusura fallisce si esce subito, senza richiamare di nuovo questo gestore.
+let inChiusura = false;
+async function chiudiPerErrore(errore) {
+  console.error(errore);
+  if (inChiusura) process.exit(1);
+  inChiusura = true;
+  try {
+    await sessione.chiudiTutto();
+  } catch (altro) {
+    console.error(altro);
+  }
+  process.exit(1);
+}
+for (const evento of ["uncaughtException", "unhandledRejection"]) {
+  process.on(evento, chiudiPerErrore);
+}
 await sessione.osserva();
 await sessione.dimensioni(360, 780, true);
 await sessione.vai(indirizzo);
@@ -371,7 +388,7 @@ await prova("CA-3.7 l'ultima categoria di un tipo non si elimina", () =>
       if (c.tipo === "entrata" && c.id !== "stipendio" && !c.eliminato) await s.eliminaCategoria(c.id);
     }
     let rifiutato = false;
-    try { await s.eliminaCategoria("stipendio"); } catch { rifiutato = true; }
+    try { await s.eliminaCategoria("stipendio"); } catch (e) { rifiutato = e.dettagli?.includes("categoria.ultima") === true; }
     location.hash = "#impostazioni"; await __.pausa(200); location.hash = "#categorie"; await __.pausa(400);
     [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent === "Stipendio").click(); await __.pausa();
     __.clic("#categoria-elimina"); await __.pausa(300);
@@ -418,7 +435,7 @@ await prova(
   async () => {
     const r = await statistiche(`
     __.clic('[data-periodo="mese"]'); await __.pausa(200);
-    while (!__.testo("#periodo-titolo").startsWith("dicembre 2026")) { __.clic("#periodo-precedente"); await __.pausa(150); }
+    for (let i = 0; i < 120 && !__.testo("#periodo-titolo").startsWith("dicembre 2026"); i++) { __.clic("#periodo-precedente"); await __.pausa(150); }
     __.clic('[data-vista="uscita"]');`);
     const svago = r.righe.find((x) => x[0] === "Svago");
     const ok =
@@ -474,11 +491,23 @@ await prova(
   },
 );
 
+await prova(
+  "il tooltip delle barre per categoria mostra l'importo",
+  async () => {
+    await statistiche(`__.clic('[data-periodo="mese"]'); await __.pausa(200);`);
+    return v(`(() => {
+    const grafico = window.Chart.getChart(document.getElementById("grafico-ripartizione"));
+    const etichetta = grafico.options.plugins.tooltip.callbacks.label;
+    return etichetta({ chart: grafico, parsed: { x: 45.5, y: 0 }, dataset: {} });
+  })()`).then((testo) => testo.replace(/\s/g, " ") === "45,50 €" || testo);
+  },
+);
+
 await prova("periodo Giorno: niente grafico dell'andamento", async () => {
   const r = await statistiche(`
     __.clic('[data-periodo="giorno"]'); await __.pausa(200);
     // 1° dicembre 2026: affitto nei dati di esempio
-    while (__.testo("#periodo-titolo") !== "01/12/2026") { __.clic("#periodo-precedente"); await __.pausa(100); }`);
+    for (let i = 0; i < 400 && __.testo("#periodo-titolo") !== "01/12/2026"; i++) { __.clic("#periodo-precedente"); await __.pausa(100); }`);
   return r.andamento === null &&
     r.ripartizione === 1 &&
     r.righe[0][0] === "Casa e affitto"
@@ -713,8 +742,14 @@ await prova(
     const nomi = [...document.querySelectorAll("#categorie-uscita .riga-categoria")].map((b) => b.textContent);
     location.hash = "#movimenti"; await __.pausa(400);
     const importo = __.testo("#riepilogo-entrate");
+    const d = new Date();
+    const mese = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const centesimi = (await (await __.storage()).elencaMovimenti())
+      .filter((m) => !m.eliminato && m.tipo === "entrata" && m.data.startsWith(mese))
+      .reduce((somma, m) => somma + m.importoCent, 0);
+    const atteso = "+" + new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", useGrouping: "always" }).format(centesimi / 100);
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
-      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && /^\\+€[\\d,]+\\.\\d{2}$/.test(importo);
+      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === atteso;
   })()`);
   },
 );
@@ -751,6 +786,23 @@ await prova(
     __.el("#dialogo-movimento").dispatchEvent(new Event("cancel", { cancelable: true })); await __.pausa(400);
     const chiusoEsc = !__.el("#dialogo-movimento").open;
     return chiusoIndietro && chiusoEsc && (await s.elencaMovimenti()).length === prima;
+  })()`),
+);
+
+await prova("un doppio clic su Salva crea un solo movimento", () =>
+  v(`(async () => {
+    const s = await __.storage();
+    location.hash = "#movimenti"; await __.pausa(300);
+    __.clic("#pulsante-aggiungi"); await __.pausa();
+    __.clic('#modulo-movimento [data-tipo="uscita"]');
+    __.scrivi("#campo-importo", "1,23");
+    __.scrivi("#campo-categoria", "altro-uscita");
+    __.scrivi("#campo-descrizione", "doppio-clic");
+    __.clic("#movimento-salva"); __.clic("#movimento-salva"); await __.pausa(600);
+    const creati = (await s.elencaMovimenti()).filter((m) => m.descrizione === "doppio-clic");
+    for (const m of creati) await s.eliminaMovimento(m.id);
+    location.hash = "#impostazioni"; await __.pausa(200); location.hash = "#movimenti"; await __.pausa(300);
+    return creati.length === 1 ? true : creati.length;
   })()`),
 );
 
