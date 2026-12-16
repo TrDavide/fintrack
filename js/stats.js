@@ -293,3 +293,41 @@ export function filtraMovimenti(movimenti, filtri) {
       (cercato === "" || normalizzaRicerca(m.descrizione).includes(cercato)),
   );
 }
+
+// ---------------------------------------------------------------- budget (fase 7)
+
+/**
+ * Budget mensile delle categorie di uscita nel mese `AAAA-MM`: per ogni categoria non
+ * eliminata con un budget, quanto è stato speso (movimenti non eliminati), la percentuale
+ * intera (arrotondata per difetto) e se il budget è superato. Dalla percentuale più alta.
+ */
+export function avanzamentoBudget(movimenti, categorie, mese) {
+  const { da, a } = limitiMese(mese);
+  const spesi = new Map();
+  for (const m of filtraPeriodo(movimenti, da, a)) {
+    if (m.tipo !== "uscita") continue;
+    spesi.set(m.categoriaId, (spesi.get(m.categoriaId) ?? 0) + m.importoCent);
+  }
+  return categorie
+    .filter(
+      (c) =>
+        !c.eliminato && c.tipo === "uscita" && c.budgetMensileCent !== null,
+    )
+    .map((c) => {
+      const spesoCent = spesi.get(c.id) ?? 0;
+      const budgetCent = c.budgetMensileCent;
+      return {
+        categoriaId: c.id,
+        spesoCent,
+        budgetCent,
+        restanteCent: budgetCent - spesoCent,
+        percentuale: Math.floor((spesoCent * 100) / budgetCent),
+        superato: spesoCent > budgetCent,
+      };
+    })
+    .sort(
+      (x, y) =>
+        y.spesoCent * x.budgetCent - x.spesoCent * y.budgetCent ||
+        (x.categoriaId < y.categoriaId ? -1 : 1),
+    );
+}
