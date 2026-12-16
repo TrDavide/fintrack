@@ -129,6 +129,51 @@ class Sessione {
     ]);
   }
 
+  /**
+   * Risponde al posto della rete alle richieste che corrispondono ai `modelli`
+   * (es. "https://www.googleapis.com/*"). `gestore({ url, metodo, intestazioni, corpo })`
+   * restituisce { stato, intestazioni, corpo }.
+   */
+  async intercetta(modelli, gestore) {
+    this.ascoltatori.push(async ({ method, params }) => {
+      if (method !== "Fetch.requestPaused") return;
+      const { request } = params;
+      let risposta;
+      try {
+        risposta = await gestore({
+          url: request.url,
+          metodo: request.method,
+          intestazioni: request.headers,
+          corpo: request.postData ?? "",
+        });
+      } catch (errore) {
+        risposta = { stato: 500, corpo: String(errore) };
+      }
+      const intestazioni = Object.entries(risposta.intestazioni ?? {}).map(
+        ([name, value]) => ({ name, value: String(value) }),
+      );
+      await this.invia("Fetch.fulfillRequest", {
+        requestId: params.requestId,
+        responseCode: risposta.stato,
+        responseHeaders: intestazioni,
+        body: Buffer.from(risposta.corpo ?? "").toString("base64"),
+      });
+    });
+    await this.invia("Fetch.enable", {
+      patterns: modelli.map((urlPattern) => ({ urlPattern })),
+    });
+  }
+
+  /** Simula l'assenza di rete (offline = true) o il suo ritorno. */
+  async rete(offline) {
+    await this.invia("Network.emulateNetworkConditions", {
+      offline,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+  }
+
   attendiCaricamento() {
     return new Promise((risolvi, rifiuta) => {
       const timer = setTimeout(
