@@ -68,7 +68,9 @@ export async function mostraMovimenti() {
   const { da, a } = limitiMese(stato.mese);
   const delMese = filtraPeriodo(movimenti, da, a);
 
-  $("promemoria-backup").hidden = !(await serveIlPromemoria(movimenti));
+  const promemoria = await serveIlPromemoria(movimenti);
+  if (numero !== ultimoDisegno) return;
+  $("promemoria-backup").hidden = !promemoria;
   $("mese-titolo").textContent = formattaMese(stato.mese);
   mostraRiepilogo(totali(delMese));
 
