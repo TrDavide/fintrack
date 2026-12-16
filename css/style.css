@@ -593,3 +593,53 @@ dialog article {
   border: 1px solid var(--colore-bordo);
   border-radius: var(--pico-border-radius);
 }
+
+/* ---------------------------------------------------------------- budget (fase 7) */
+
+.blocco-budget {
+  margin-bottom: 1.5rem;
+}
+
+.elenco-budget {
+  padding: 0;
+}
+
+.elenco-budget li {
+  list-style: none;
+  margin-bottom: 0.75rem;
+}
+
+.voce-budget-testo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.voce-budget-testo .cifre {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.elenco-budget progress {
+  margin: 0.35rem 0 0.15rem;
+}
+
+.elenco-budget .superato progress {
+  --pico-progress-color: var(--colore-uscita);
+}
+
+.dettaglio-budget {
+  color: var(--colore-testo-tenue);
+}
+
+.superato .dettaglio-budget {
+  color: var(--colore-uscita);
+  font-weight: 600;
+}
+
+.budget-categoria {
+  display: block;
+  font-size: 0.85em;
+  color: var(--colore-testo-tenue);
+}

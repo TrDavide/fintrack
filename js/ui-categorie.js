@@ -3,11 +3,20 @@
 import * as storage from "./storage.js";
 import {
   contaUsi,
+  erroreBudget,
   erroriCampiCategoria,
   eUltimaDelTipo,
+  leggiImporto,
+  scriviImporto,
   TAVOLOZZA,
 } from "./model.js";
-import { linguaCorrente, nomeCategoria, t, tPlurale } from "./testi.js";
+import {
+  formattaImporto,
+  linguaCorrente,
+  nomeCategoria,
+  t,
+  tPlurale,
+} from "./testi.js";
 import {
   $,
   apriFinestra,
@@ -64,13 +73,42 @@ function creaVoce(c) {
         "aria-label": t("categorie.modifica", { nome }),
       },
     },
-    [pallino, crea("span", { testo: nome })],
+    [pallino, crea("span", { testo: nome }, testoBudget(c))],
   );
   pulsante.addEventListener("click", () => apriModulo(c, c.tipo));
   return crea("li", {}, [pulsante]);
 }
 
+/** "Budget 400,00 € al mese" sotto il nome, per le categorie che ne hanno uno. */
+function testoBudget(c) {
+  if (c.budgetMensileCent === null) return [];
+  return [
+    crea("span", {
+      classe: "budget-categoria",
+      testo: t("categorie.budget", {
+        importo: formattaImporto(c.budgetMensileCent),
+      }),
+    }),
+  ];
+}
+
 // ---------------------------------------------------------------- modulo
+
+/** Il campo del budget c'è solo per le categorie di uscita. */
+function mostraCampoBudget() {
+  $("riga-budget").hidden = stato.tipo !== "uscita";
+}
+
+/** Budget scritto dall'utente: { cent } (null se vuoto) oppure { errore }. */
+function leggiBudget() {
+  if (stato.tipo !== "uscita") return { cent: null };
+  const testo = $("campo-budget").value.trim();
+  if (testo === "") return { cent: null };
+  const letto = leggiImporto(testo);
+  if (letto.errore) return letto;
+  const errore = erroreBudget(letto.cent, stato.tipo);
+  return errore ? { errore } : letto;
+}
 
 async function apriModulo(categoria, tipo) {
   stato.categorie = await storage.elencaCategorie();
@@ -84,6 +122,13 @@ async function apriModulo(categoria, tipo) {
   );
   $("campo-nome-categoria").value = nuova ? "" : nomeCategoria(categoria);
   mostraErrore($("campo-nome-categoria"), $("errore-nome-categoria"), null);
+  const budget = categoria?.budgetMensileCent ?? null;
+  $("campo-budget").value =
+    budget === null
+      ? ""
+      : scriviImporto(budget, linguaCorrente() === "it" ? "," : ".");
+  mostraErrore($("campo-budget"), $("errore-budget"), null);
+  mostraCampoBudget();
   segnaTipo($("tipo-categoria"), stato.tipo);
   for (const p of $("tipo-categoria").querySelectorAll("button"))
     p.disabled = !nuova;
@@ -136,11 +181,18 @@ async function salva(evento) {
     colore: stato.colore,
   };
   const errori = erroriCampiCategoria(dati, stato.categorie, nomeCategoria);
+  mostraErrore(campo, $("errore-nome-categoria"), errori.nome ?? null);
+  const budget = leggiBudget();
+  mostraErrore($("campo-budget"), $("errore-budget"), budget.errore ?? null);
   if (errori.nome) {
-    mostraErrore(campo, $("errore-nome-categoria"), errori.nome);
     campo.focus();
     return;
   }
+  if (budget.errore) {
+    $("campo-budget").focus();
+    return;
+  }
+  dati.budgetMensileCent = budget.cent;
   // Se il nome mostrato non è cambiato, la categoria predefinita resta tradotta.
   if (stato.inModifica && nomeScritto === nomeCategoria(stato.inModifica))
     dati.nome = undefined;
@@ -245,6 +297,7 @@ export function preparaCategorie() {
       if (stato.inModifica) return;
       stato.tipo = pulsante.dataset.tipo;
       segnaTipo($("tipo-categoria"), stato.tipo);
+      mostraCampoBudget();
     });
   }
 }

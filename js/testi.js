@@ -111,6 +111,19 @@ const TESTI = {
     "modulo-cat.titolo-modifica": "Modifica categoria",
     "modulo-cat.nome": "Nome",
     "modulo-cat.colore": "Colore",
+    "modulo-cat.budget": "Budget mensile (facoltativo)",
+    "modulo-cat.budget-aiuto":
+      "Quanto pensi di spendere al mese in questa categoria. Lascia vuoto per non avere un budget.",
+    "categorie.budget": "Budget {importo} al mese",
+    "budget.titolo": "Budget del mese",
+    "budget.speso": "{speso} di {budget}",
+    "budget.restano": "restano {importo}",
+    "budget.superato-di": "superato di {importo}",
+    "budget.superati.one": "1 budget superato",
+    "budget.superati.other": "{n} budget superati",
+    "budget.non-valido": "budget mensile non valido.",
+    "budget.solo-uscite":
+      "Il budget si può dare solo alle categorie di uscita.",
     "modulo-cat.tipo": "Tipo",
     "modulo-cat.tipo-fisso":
       "Il tipo di una categoria esistente non si può cambiare.",
@@ -410,6 +423,18 @@ const TESTI = {
     "modulo-cat.titolo-modifica": "Edit category",
     "modulo-cat.nome": "Name",
     "modulo-cat.colore": "Colour",
+    "modulo-cat.budget": "Monthly budget (optional)",
+    "modulo-cat.budget-aiuto":
+      "How much you plan to spend per month in this category. Leave empty for no budget.",
+    "categorie.budget": "Budget {importo} per month",
+    "budget.titolo": "This month's budget",
+    "budget.speso": "{speso} of {budget}",
+    "budget.restano": "{importo} left",
+    "budget.superato-di": "over by {importo}",
+    "budget.superati.one": "1 budget exceeded",
+    "budget.superati.other": "{n} budgets exceeded",
+    "budget.non-valido": "invalid monthly budget.",
+    "budget.solo-uscite": "Only expense categories can have a budget.",
     "modulo-cat.tipo": "Type",
     "modulo-cat.tipo-fisso":
       "The type of an existing category cannot be changed.",

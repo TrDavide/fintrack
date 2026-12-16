@@ -304,6 +304,11 @@
             data-testo="riepilogo.saldo"
           ></button>
         </div>
+        <section id="blocco-budget" class="blocco-budget" hidden>
+          <h2 data-testo="budget.titolo"></h2>
+          <p id="budget-superati" class="uscita" hidden></p>
+          <ul id="elenco-budget" class="elenco-budget"></ul>
+        </section>
         <p
           id="statistiche-vuoto"
           class="vuoto"
@@ -611,6 +616,22 @@
             <legend data-testo="modulo-cat.colore"></legend>
             <div id="tavolozza" class="tavolozza"></div>
           </fieldset>
+          <label id="riga-budget">
+            <span data-testo="modulo-cat.budget"></span>
+            <input
+              id="campo-budget"
+              name="budget"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-describedby="aiuto-budget errore-budget"
+            />
+            <small
+              id="aiuto-budget"
+              data-testo="modulo-cat.budget-aiuto"
+            ></small>
+            <small id="errore-budget" class="errore-campo"></small>
+          </label>
           <footer class="azioni-modulo">
             <div class="azioni-secondarie">
               <button

@@ -5,6 +5,7 @@ import { dataLocale } from "./model.js";
 import {
   aggiungiGiorni,
   andamento,
+  avanzamentoBudget,
   dettaglioAndamento,
   filtraPeriodo,
   limitiPeriodo,
@@ -30,6 +31,7 @@ import {
   formattaSaldo,
   nomeCategoria,
   t,
+  tPlurale,
 } from "./testi.js";
 import { $, crea, mostraErrore, svuota } from "./ui.js";
 
@@ -85,6 +87,7 @@ export async function mostraStatistiche() {
     $("periodo-a").value = stato.personalizzato.a;
   }
 
+  mostraBudget(movimenti, categorie, periodo);
   const nelPeriodo = filtraPeriodo(movimenti, periodo.da, periodo.a);
   const vuoto = nelPeriodo.length === 0;
   $("statistiche-vuoto").hidden = !vuoto;
@@ -100,6 +103,63 @@ export async function mostraStatistiche() {
   mostraRipartizione(righe);
   if (stato.vista === "saldo") tabellaSaldo(totali(nelPeriodo));
   else tabellaCategorie(righe);
+}
+
+// ---------------------------------------------------------------- budget (fase 7)
+
+/** Budget del mese: solo con il periodo Mese e nelle schede Uscite e Saldo. */
+function mostraBudget(movimenti, categorie, { da }) {
+  const voci =
+    stato.periodo === "mese" && stato.vista !== "entrata"
+      ? avanzamentoBudget(movimenti, categorie, da.slice(0, 7))
+      : [];
+  $("blocco-budget").hidden = voci.length === 0;
+  const superati = voci.filter((v) => v.superato).length;
+  $("budget-superati").hidden = superati === 0;
+  $("budget-superati").textContent = tPlurale("budget.superati", superati);
+  const elenco = $("elenco-budget");
+  svuota(elenco);
+  for (const voce of voci) {
+    const categoria = categorie.find((c) => c.id === voce.categoriaId);
+    elenco.append(creaVoceBudget(voce, categoria));
+  }
+}
+
+function creaVoceBudget(voce, categoria) {
+  const nome = nomeCategoria(categoria);
+  const pallino = crea("span", {
+    classe: "pallino",
+    attributi: { "aria-hidden": "true" },
+  });
+  pallino.style.backgroundColor = categoria.colore;
+  const barra = crea("progress", {
+    attributi: {
+      max: String(voce.budgetCent),
+      value: String(Math.min(voce.spesoCent, voce.budgetCent)),
+      "aria-label": `${nome}: ${voce.percentuale}%`,
+    },
+  });
+  const dettaglio = voce.superato
+    ? t("budget.superato-di", { importo: formattaImporto(-voce.restanteCent) })
+    : t("budget.restano", { importo: formattaImporto(voce.restanteCent) });
+  return crea("li", { classe: voce.superato ? "superato" : "" }, [
+    crea("div", { classe: "voce-budget-testo" }, [
+      pallino,
+      crea("span", { testo: nome }),
+      crea("span", {
+        classe: "cifre",
+        testo: t("budget.speso", {
+          speso: formattaImporto(voce.spesoCent),
+          budget: formattaImporto(voce.budgetCent),
+        }),
+      }),
+    ]),
+    barra,
+    crea("small", {
+      classe: "dettaglio-budget",
+      testo: `${voce.percentuale}% · ${dettaglio}`,
+    }),
+  ]);
 }
 
 function mostraAndamento(movimenti, { da, a }) {
