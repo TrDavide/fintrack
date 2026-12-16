@@ -15,6 +15,7 @@ const TESTI = {
     "errore.avvio":
       "Impossibile aprire il database del browser. Se stai usando la navigazione privata, prova con una finestra normale.",
     "errore.salvataggio": "Impossibile salvare. Riprova.",
+    "errore.lettura": "Impossibile leggere i dati. Riprova.",
 
     "nav.principale": "Navigazione principale",
     "nav.movimenti": "Movimenti",
@@ -183,6 +184,7 @@ const TESTI = {
     "errore.avvio":
       "Unable to open the browser database. If you are in private browsing, try a normal window.",
     "errore.salvataggio": "Unable to save. Please try again.",
+    "errore.lettura": "Unable to read the data. Please try again.",
 
     "nav.principale": "Main navigation",
     "nav.movimenti": "Transactions",
