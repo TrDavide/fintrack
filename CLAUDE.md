@@ -223,7 +223,9 @@ e assenza di XSS sono la priorità.
   Dalla fase 5 si aggiungono solo le origini Google necessarie: quelle indicate dalla guida
   "Content Security Policy" di Google Identity Services (`script-src` …`/gsi/client`,
   `style-src` …`/gsi/style`, `frame-src` e `connect-src` `https://accounts.google.com/gsi/`)
-  e `https://www.googleapis.com` in `connect-src`. Niente script inline e niente attributi `onclick`. Se la CSP blocca
+  e `https://www.googleapis.com` in `connect-src`; in `connect-src` anche
+  `https://oauth2.googleapis.com`, che lo script di Google usa per la revoca del token in "Esci"
+  (approvato il 16/12/2026). Niente script inline e niente attributi `onclick`. Se la CSP blocca
   qualcosa, correggere il codice; non allargare la CSP senza chiedere.
 - Nessuna richiesta di rete verso terzi oltre a Google (solo per chi ha fatto l'accesso):
   niente CDN, analytics, font esterni o tracker.
