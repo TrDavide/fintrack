@@ -5,6 +5,7 @@ import { t } from "./testi.js";
 import { $, preparaAvvisi, preparaFinestre } from "./ui.js";
 import { mostraMovimenti, preparaMovimenti } from "./ui-movimenti.js";
 import { mostraCategorie, preparaCategorie } from "./ui-categorie.js";
+import { mostraStatistiche, preparaStatistiche } from "./ui-statistiche.js";
 import {
   benvenutoVisto,
   caricaLingua,
@@ -15,7 +16,7 @@ import {
 
 const SCHERMATE = {
   movimenti: mostraMovimenti,
-  statistiche: async () => {},
+  statistiche: mostraStatistiche,
   categorie: mostraCategorie,
   impostazioni: mostraImpostazioni,
 };
@@ -74,6 +75,7 @@ async function avvia() {
   preparaAvvisi();
   preparaMovimenti();
   preparaCategorie();
+  preparaStatistiche();
   preparaImpostazioni();
   preparaBenvenuto(() => {
     if (location.hash === "#movimenti") seguiIndirizzo();

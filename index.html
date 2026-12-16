@@ -13,6 +13,7 @@
     <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/pico.min.css" />
     <link rel="stylesheet" href="css/style.css" />
+    <script src="vendor/chart.umd.min.js" defer></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -128,7 +129,140 @@
       <!-- Statistiche -->
       <section id="schermata-statistiche" class="schermata" hidden>
         <h1 data-testo="statistiche.titolo"></h1>
-        <p data-testo="statistiche.presto"></p>
+        <div
+          role="group"
+          class="scelta-periodo"
+          id="scelta-periodo"
+          data-testo-aria="statistiche.periodo"
+        >
+          <button
+            type="button"
+            data-periodo="giorno"
+            data-testo="periodo.giorno"
+          ></button>
+          <button
+            type="button"
+            data-periodo="settimana"
+            data-testo="periodo.settimana"
+          ></button>
+          <button
+            type="button"
+            data-periodo="mese"
+            data-testo="periodo.mese"
+          ></button>
+          <button
+            type="button"
+            data-periodo="anno"
+            data-testo="periodo.anno"
+          ></button>
+          <button
+            type="button"
+            data-periodo="personalizzato"
+            data-testo="periodo.personalizzato"
+          ></button>
+        </div>
+        <div class="navigatore-mese" id="navigatore-periodo">
+          <button
+            type="button"
+            class="secondary outline"
+            id="periodo-precedente"
+            data-testo-aria="statistiche.precedente"
+          >
+            ‹
+          </button>
+          <h2 id="periodo-titolo" aria-live="polite"></h2>
+          <button
+            type="button"
+            class="secondary outline"
+            id="periodo-successivo"
+            data-testo-aria="statistiche.successivo"
+          >
+            ›
+          </button>
+        </div>
+        <div id="periodo-personalizzato" class="periodo-personalizzato" hidden>
+          <div class="grid">
+            <label>
+              <span data-testo="statistiche.dal"></span>
+              <input
+                type="date"
+                id="periodo-da"
+                aria-describedby="errore-periodo"
+              />
+            </label>
+            <label>
+              <span data-testo="statistiche.al"></span>
+              <input
+                type="date"
+                id="periodo-a"
+                aria-describedby="errore-periodo"
+              />
+            </label>
+          </div>
+          <small id="errore-periodo" class="errore-campo" role="alert"></small>
+          <div class="scorciatoie">
+            <button
+              type="button"
+              class="secondary outline"
+              id="ultimi-3-mesi"
+              data-testo="statistiche.ultimi-3"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="ultimi-12-mesi"
+              data-testo="statistiche.ultimi-12"
+            ></button>
+          </div>
+        </div>
+        <div
+          role="group"
+          class="scelta-vista"
+          id="scelta-vista"
+          data-testo-aria="statistiche.vista"
+        >
+          <button
+            type="button"
+            data-vista="uscita"
+            data-testo="categorie.uscite"
+          ></button>
+          <button
+            type="button"
+            data-vista="entrata"
+            data-testo="categorie.entrate"
+          ></button>
+          <button
+            type="button"
+            data-vista="saldo"
+            data-testo="riepilogo.saldo"
+          ></button>
+        </div>
+        <p
+          id="statistiche-vuoto"
+          class="vuoto"
+          data-testo="statistiche.vuoto"
+          hidden
+        ></p>
+        <div id="statistiche-contenuto">
+          <section id="blocco-andamento" class="blocco-grafico">
+            <h2 data-testo="statistiche.andamento"></h2>
+            <div class="contenitore-grafico">
+              <canvas id="grafico-andamento" role="img"></canvas>
+            </div>
+          </section>
+          <section id="blocco-ripartizione" class="blocco-grafico">
+            <h2 data-testo="statistiche.ripartizione"></h2>
+            <div class="contenitore-grafico" id="contenitore-ripartizione">
+              <canvas id="grafico-ripartizione" role="img"></canvas>
+            </div>
+          </section>
+          <section>
+            <h2 data-testo="statistiche.totali"></h2>
+            <div class="overflow-auto">
+              <table id="tabella-statistiche" class="tabella-numeri"></table>
+            </div>
+          </section>
+        </div>
       </section>
 
       <!-- Categorie -->
