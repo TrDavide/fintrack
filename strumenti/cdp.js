@@ -224,20 +224,32 @@ class Sessione {
       });
       return Buffer.from(data, "base64");
     }
-    // Si allunga temporaneamente la finestra fino all'altezza del contenuto.
-    const { cssContentSize } = await this.invia("Page.getLayoutMetrics");
-    const { larghezza, altezza, telefono } = this.misure;
-    await this.impostaMisure(
-      larghezza,
-      Math.ceil(cssContentSize.height),
-      telefono,
+    // Si allunga temporaneamente la finestra fino all'altezza del contenuto,
+    // poi si torna sempre alle misure impostate con `dimensioni` (anche se la foto fallisce).
+    const { cssContentSize, cssLayoutViewport } = await this.invia(
+      "Page.getLayoutMetrics",
     );
-    await attesa(400);
-    const { data } = await this.invia("Page.captureScreenshot", {
-      format: "png",
-    });
-    await this.impostaMisure(larghezza, altezza, telefono);
-    await attesa(200);
+    this.misure ??= {
+      larghezza: cssLayoutViewport.clientWidth,
+      altezza: cssLayoutViewport.clientHeight,
+      telefono: false,
+    };
+    let data;
+    try {
+      await this.impostaMisure(
+        this.misure.larghezza,
+        Math.ceil(cssContentSize.height),
+        this.misure.telefono,
+      );
+      await attesa(400);
+      ({ data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      }));
+    } finally {
+      const { larghezza, altezza, telefono } = this.misure;
+      await this.impostaMisure(larghezza, altezza, telefono);
+      await attesa(200);
+    }
     return Buffer.from(data, "base64");
   }
 }

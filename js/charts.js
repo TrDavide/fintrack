@@ -38,7 +38,9 @@ function opzioniComuni(c) {
       tooltip: {
         callbacks: {
           label: (contesto) => {
-            const valore = contesto.parsed.y ?? contesto.parsed.x;
+            // Nelle barre orizzontali (indexAxis "y") il valore è sull'asse x.
+            const orizzontale = contesto.chart.options.indexAxis === "y";
+            const valore = orizzontale ? contesto.parsed.x : contesto.parsed.y;
             const nome = contesto.dataset.label
               ? `${contesto.dataset.label}: `
               : "";

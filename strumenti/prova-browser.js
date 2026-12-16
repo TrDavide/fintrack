@@ -428,7 +428,7 @@ await prova(
   async () => {
     const r = await statistiche(`
     __.clic('[data-periodo="mese"]'); await __.pausa(200);
-    while (!__.testo("#periodo-titolo").startsWith("dicembre 2026")) { __.clic("#periodo-precedente"); await __.pausa(150); }
+    for (let i = 0; i < 120 && !__.testo("#periodo-titolo").startsWith("dicembre 2026"); i++) { __.clic("#periodo-precedente"); await __.pausa(150); }
     __.clic('[data-vista="uscita"]');`);
     const svago = r.righe.find((x) => x[0] === "Svago");
     const ok =
@@ -484,11 +484,23 @@ await prova(
   },
 );
 
+await prova(
+  "il tooltip delle barre per categoria mostra l'importo",
+  async () => {
+    await statistiche(`__.clic('[data-periodo="mese"]'); await __.pausa(200);`);
+    return v(`(() => {
+    const grafico = window.Chart.getChart(document.getElementById("grafico-ripartizione"));
+    const etichetta = grafico.options.plugins.tooltip.callbacks.label;
+    return etichetta({ chart: grafico, parsed: { x: 45.5, y: 0 }, dataset: {} });
+  })()`).then((testo) => testo.replace(/\s/g, " ") === "45,50 €" || testo);
+  },
+);
+
 await prova("periodo Giorno: niente grafico dell'andamento", async () => {
   const r = await statistiche(`
     __.clic('[data-periodo="giorno"]'); await __.pausa(200);
     // 1° dicembre 2026: affitto nei dati di esempio
-    while (__.testo("#periodo-titolo") !== "01/12/2026") { __.clic("#periodo-precedente"); await __.pausa(100); }`);
+    for (let i = 0; i < 400 && __.testo("#periodo-titolo") !== "01/12/2026"; i++) { __.clic("#periodo-precedente"); await __.pausa(100); }`);
   return r.andamento === null &&
     r.ripartizione === 1 &&
     r.righe[0][0] === "Casa e affitto"
@@ -560,8 +572,14 @@ await prova(
     const nomi = [...document.querySelectorAll("#categorie-uscita .riga-categoria")].map((b) => b.textContent);
     location.hash = "#movimenti"; await __.pausa(400);
     const importo = __.testo("#riepilogo-entrate");
+    const d = new Date();
+    const mese = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const centesimi = (await (await __.storage()).elencaMovimenti())
+      .filter((m) => !m.eliminato && m.tipo === "entrata" && m.data.startsWith(mese))
+      .reduce((somma, m) => somma + m.importoCent, 0);
+    const atteso = "+" + new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", useGrouping: "always" }).format(centesimi / 100);
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
-      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && /^\\+€[\\d,]+\\.\\d{2}$/.test(importo);
+      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === atteso;
   })()`);
   },
 );
