@@ -87,10 +87,11 @@ function budgetDaEreditare(categorie, fusioni) {
     if (perId.get(idResta).budgetMensileCent != null) continue;
     if (fusa.budgetMensileCent == null) continue;
     const scelta = scelte.get(idResta);
+    const differenza = scelta
+      ? istante(fusa.aggiornatoIl) - istante(scelta.aggiornatoIl)
+      : 0;
     const meglio =
-      !scelta ||
-      fusa.aggiornatoIl > scelta.aggiornatoIl ||
-      (fusa.aggiornatoIl === scelta.aggiornatoIl && fusa.id < scelta.id);
+      !scelta || differenza > 0 || (differenza === 0 && fusa.id < scelta.id);
     if (meglio) scelte.set(idResta, fusa);
   }
   return new Map([...scelte].map(([id, c]) => [id, c.budgetMensileCent]));

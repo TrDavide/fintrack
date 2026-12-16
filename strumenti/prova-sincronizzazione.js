@@ -708,7 +708,12 @@ await prova(
         },
         (errore) => {
           // Previsto solo l'errore dovuto alla ricarica della pagina.
-          if (!/context|destroyed|navigat/i.test(errore.message)) throw errore;
+          if (
+            !/Execution context was destroyed|Inspected target navigated or closed/.test(
+              errore.message,
+            )
+          )
+            throw errore;
         },
       );
     await attesa(1500);

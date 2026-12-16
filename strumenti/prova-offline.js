@@ -193,10 +193,11 @@ await prova(
       __.scrivi("#campo-categoria", "spesa");
       __.scrivi("#campo-descrizione", "Senza rete");
       __.clic("#movimento-salva"); await __.pausa(500);
-      const s = await __.storage();
-      const [m] = await s.elencaMovimenti();
-      await s.aggiornaMovimento({ ...m, importoCent: 450 });
-      const [dopo] = await s.elencaMovimenti();
+      // La modifica passa dall'interfaccia, come farebbe l'utente.
+      __.clic("#elenco-movimenti button"); await __.pausa();
+      __.scrivi("#campo-importo", "4,50");
+      __.clic("#movimento-salva"); await __.pausa(500);
+      const [dopo] = await (await __.storage()).elencaMovimenti();
       return { aperta, descrizione: dopo.descrizione, importo: dopo.importoCent, elenco: __.testo("#schermata-movimenti").includes("Senza rete") };
     })()`);
     return (
