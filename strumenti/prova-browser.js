@@ -543,6 +543,106 @@ await prova(
 );
 await foto("11-statistiche-12-mesi");
 
+// ---------------------------------------------------------------- filtri e ricerca (fase 7)
+
+/** Apre il pannello dei filtri nella schermata Movimenti e applica `azioni`. */
+async function filtra(azioni) {
+  return v(`(async () => {
+    location.hash = "#movimenti"; await __.pausa(300);
+    __.el("#pannello-filtri").open = true;
+    ${azioni}
+    await __.pausa(400);
+    const centesimi = (testo) => {
+      const n = Number(testo.replace(/[^0-9]/g, ""));
+      return /[−-]/.test(testo) ? -n : n;
+    };
+    const righe = [...document.querySelectorAll("#elenco-movimenti .riga-movimento")];
+    return {
+      numero: __.testo("#risultati-numero"),
+      totale: __.testo("#risultati-totale"),
+      totaleCent: centesimi(__.testo("#risultati-totale") ?? ""),
+      sommaRighe: righe.reduce((s, r) => s + centesimi(r.querySelector(".importo").textContent), 0),
+      righe: righe.length,
+      descrizioni: righe.map((r) => r.querySelector(".descrizione")?.textContent ?? ""),
+      tipi: righe.map((r) => r.querySelector(".importo").classList.contains("entrata") ? "entrata" : "uscita"),
+      navigatore: __.visibile("#navigatore-mese"),
+      risultati: __.visibile("#risultati-filtri"),
+    };
+  })()`);
+}
+
+await prova("CA-11.1 «caffe» trova «Caffè» e «CAFFÈ»", async () => {
+  await v(`(async () => {
+    const s = await __.storage();
+    await s.aggiungiMovimento({ data: "2026-12-15", tipo: "uscita", importoCent: 180, categoriaId: "ristoranti", descrizione: "CAFFÈ al bar" });
+    return true;
+  })()`);
+  const attesi =
+    await v(`(async () => (await (await __.storage()).elencaMovimenti())
+    .filter((m) => !m.eliminato && /caff[eè]/i.test(m.descrizione)).length)()`);
+  const r = await filtra(`__.scrivi("#filtro-testo", "caffe");`);
+  return (
+    (r.righe === attesi &&
+      r.numero === `${attesi} risultati` &&
+      r.descrizioni.includes("CAFFÈ al bar") &&
+      r.descrizioni.includes("Caffè") &&
+      r.descrizioni.every((d) => /caff[eè]/i.test(d)) &&
+      !r.navigatore &&
+      r.risultati) || { ...r, attesi }
+  );
+});
+
+await prova(
+  "CA-11.2 il totale coincide con la somma dei risultati visibili",
+  async () => {
+    const r = await filtra("");
+    return (r.totaleCent === r.sommaRighe && r.totaleCent < 0) || r;
+  },
+);
+
+await prova("filtri per tipo, categoria e date insieme", async () => {
+  const r = await filtra(`
+    __.scrivi("#filtro-testo", "");
+    __.scrivi("#filtro-tipo", "entrata"); await __.pausa(300);
+    const casella = __.el('#filtro-categorie-elenco input[value="stipendio"]');
+    casella.checked = true; casella.dispatchEvent(new Event("change", { bubbles: true }));
+    __.scrivi("#filtro-da", "2026-10-01");
+    __.scrivi("#filtro-a", "2026-12-31");
+  `);
+  const attesi =
+    await v(`(async () => (await (await __.storage()).elencaMovimenti())
+    .filter((m) => !m.eliminato && m.categoriaId === "stipendio" && m.data >= "2026-10-01" && m.data <= "2026-12-31").length)()`);
+  const soloEntrate = await v(
+    `[...document.querySelectorAll("#filtro-categorie-elenco input")].every((c) => ["stipendio","rimborsi","regali-ricevuti","vendite","altro-entrata"].includes(c.value))`,
+  );
+  return (
+    (r.righe === attesi &&
+      attesi > 0 &&
+      r.tipi.every((x) => x === "entrata") &&
+      r.totaleCent === r.sommaRighe &&
+      soloEntrate) || { ...r, attesi, soloEntrate }
+  );
+});
+await foto("17-filtri", true);
+
+await prova("«Azzera filtri» torna al mese", async () => {
+  const r = await filtra(`__.clic("#filtri-azzera");`);
+  const campi = await v(
+    `["#filtro-testo","#filtro-tipo","#filtro-da","#filtro-a"].every((s) => __.el(s).value === "") && !document.querySelector("#filtro-categorie-elenco input:checked")`,
+  );
+  return (r.navigatore && !r.risultati && campi) || { ...r, campi };
+});
+
+await prova("CA-11.3 riaprendo l'app i filtri sono azzerati", async () => {
+  await filtra(`__.scrivi("#filtro-testo", "pizza");`);
+  await sessione.ricarica();
+  const r = await v(`(async () => {
+    location.hash = "#movimenti"; await __.pausa(400);
+    return { testo: __.el("#filtro-testo").value, navigatore: __.visibile("#navigatore-mese"), risultati: __.visibile("#risultati-filtri") };
+  })()`);
+  return (r.testo === "" && r.navigatore && !r.risultati) || r;
+});
+
 // ---------------------------------------------------------------- backup (fase 3)
 
 const cartellaDownload = mkdtempSync(join(tmpdir(), "bilancio-download-"));
