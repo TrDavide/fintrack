@@ -278,3 +278,77 @@ test("eUltimaDelTipo (CA-3.7)", () => {
     ]),
   );
 });
+
+// ---------------------------------------------------------------- fase 3: file di backup
+
+import { erroriFile } from "../js/model.js";
+import { readFileSync } from "node:fs";
+
+const esempio = () =>
+  JSON.parse(
+    readFileSync(new URL("../data/esempio.json", import.meta.url), "utf8"),
+  );
+const chiavi = (errori) => errori.map((e) => e.chiave);
+
+test("il file di esempio è un backup valido", () => {
+  assert.deepEqual(erroriFile(esempio(), OGGI), []);
+});
+
+test("file rifiutati per struttura (CA-7.2)", () => {
+  assert.deepEqual(chiavi(erroriFile(null, OGGI)), ["file.non-valido"]);
+  assert.deepEqual(chiavi(erroriFile([], OGGI)), ["file.non-valido"]);
+  assert.deepEqual(chiavi(erroriFile({ ...esempio(), versione: 2 }, OGGI)), [
+    "file.versione",
+  ]);
+  assert.deepEqual(chiavi(erroriFile({ versione: 1, categorie: [] }, OGGI)), [
+    "file.non-valido",
+  ]);
+  assert.deepEqual(chiavi(erroriFile({ ...esempio(), extra: 1 }, OGGI)), [
+    "campi.in-piu",
+  ]);
+});
+
+test("basta un record non valido per rifiutare il file, con la posizione", () => {
+  const dati = esempio();
+  dati.movimenti[3].importoCent = 45.5;
+  const errori = erroriFile(dati, OGGI);
+  assert.deepEqual(errori, [
+    { dove: "movimento", indice: 3, chiave: "importo.formato" },
+  ]);
+});
+
+test("categoria inesistente, id doppi, stringhe troppo lunghe", () => {
+  let dati = esempio();
+  dati.movimenti[0].categoriaId = "non-esiste";
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("categoria.mancante"));
+  dati = esempio();
+  dati.movimenti[1].id = dati.movimenti[0].id;
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("id.doppio"));
+  dati = esempio();
+  dati.categorie[0].nome = "x".repeat(31);
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("nome.non-valido"));
+  dati = esempio();
+  dati.movimenti[0].descrizione = "x".repeat(201);
+  assert.ok(
+    chiavi(erroriFile(dati, OGGI)).includes("descrizione.troppo-lunga"),
+  );
+});
+
+test("un movimento eliminato può puntare a una categoria eliminata", () => {
+  const dati = esempio();
+  const svago = dati.categorie.find((c) => c.id === "svago");
+  svago.eliminato = true;
+  for (const m of dati.movimenti)
+    if (m.categoriaId === "svago") m.eliminato = true;
+  assert.deepEqual(erroriFile(dati, OGGI), []);
+  // ma non uno attivo
+  dati.movimenti.find((m) => m.categoriaId === "svago").eliminato = false;
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("categoria.mancante"));
+});
+
+test("serve almeno una categoria attiva per tipo", () => {
+  const dati = esempio();
+  dati.categorie = dati.categorie.filter((c) => c.tipo === "uscita");
+  dati.movimenti = dati.movimenti.filter((m) => m.tipo === "uscita");
+  assert.ok(chiavi(erroriFile(dati, OGGI)).includes("file.senza-categorie"));
+});

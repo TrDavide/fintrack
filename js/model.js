@@ -194,10 +194,22 @@ export function erroriCampiMovimento(m, categorie, oggi) {
   return errori;
 }
 
-/** Controllo completo di un movimento prima del salvataggio. Restituisce l'elenco degli errori. */
+/**
+ * Controllo completo di un movimento prima del salvataggio. Restituisce l'elenco degli errori.
+ * Un movimento eliminato può puntare a una categoria eliminata (succede quando la categoria
+ * è stata eliminata dopo di lui), ma la categoria deve esistere ed essere dello stesso tipo.
+ */
 export function erroriMovimento(m, categorie, oggi) {
-  if (!m || typeof m !== "object") return ["movimento.non-valido"];
-  const errori = Object.values(erroriCampiMovimento(m, categorie, oggi));
+  if (!m || typeof m !== "object" || Array.isArray(m))
+    return ["movimento.non-valido"];
+  const errori = Object.values(erroriCampiMovimento(m, categorie, oggi)).filter(
+    (e) =>
+      !(
+        e === "categoria.mancante" &&
+        m.eliminato === true &&
+        categoriaEsistente(m, categorie)
+      ),
+  );
   if (typeof m.id !== "string" || m.id === "") errori.push("id.mancante");
   if (!eTimestampValido(m.creatoIl) || !eTimestampValido(m.aggiornatoIl)) {
     errori.push("timestamp.non-valido");
@@ -207,6 +219,10 @@ export function erroriMovimento(m, categorie, oggi) {
     errori.push("campi.in-piu");
   }
   return errori;
+}
+
+function categoriaEsistente(m, categorie) {
+  return categorie.some((c) => c.id === m.categoriaId && c.tipo === m.tipo);
 }
 
 // ---------------------------------------------------------------- categorie
@@ -263,7 +279,8 @@ export function nomeGiaUsato(nome, tipo, idEscluso, categorie, nomeVisibile) {
 
 /** Controllo completo di una categoria (struttura del record). */
 export function erroriCategoria(c) {
-  if (!c || typeof c !== "object") return ["categoria.non-valida"];
+  if (!c || typeof c !== "object" || Array.isArray(c))
+    return ["categoria.non-valida"];
   const errori = [];
   if (typeof c.id !== "string" || c.id === "" || c.id.length > 64) {
     errori.push("id.mancante");
@@ -297,4 +314,53 @@ export function eUltimaDelTipo(categoria, categorie) {
   return !categorie.some(
     (c) => c.id !== categoria.id && !c.eliminato && c.tipo === categoria.tipo,
   );
+}
+
+// ---------------------------------------------------------------- file (backup e Drive)
+
+export const DIMENSIONE_MASSIMA_FILE = 10 * 1024 * 1024; // 10 MB
+const CAMPI_FILE = ["versione", "categorie", "movimenti"];
+
+/**
+ * Controlla un file di backup (o scaricato da Drive) già letto con JSON.parse.
+ * Restituisce l'elenco degli errori: [{ dove: "file"|"categoria"|"movimento", indice, chiave }].
+ * Il file è accettato solo se l'elenco è vuoto: niente import a metà.
+ */
+export function erroriFile(dati, oggi) {
+  const errore = (chiave) => [{ dove: "file", indice: -1, chiave }];
+  if (!dati || typeof dati !== "object" || Array.isArray(dati))
+    return errore("file.non-valido");
+  if (dati.versione !== VERSIONE_FORMATO) return errore("file.versione");
+  if (!Array.isArray(dati.categorie) || !Array.isArray(dati.movimenti)) {
+    return errore("file.non-valido");
+  }
+  if (Object.keys(dati).some((k) => !CAMPI_FILE.includes(k)))
+    return errore("campi.in-piu");
+
+  const errori = [];
+  const idCategorie = new Set();
+  dati.categorie.forEach((c, indice) => {
+    for (const chiave of erroriCategoria(c))
+      errori.push({ dove: "categoria", indice, chiave });
+    if (c && idCategorie.has(c.id))
+      errori.push({ dove: "categoria", indice, chiave: "id.doppio" });
+    idCategorie.add(c?.id);
+  });
+  if (errori.length > 0) return errori;
+
+  const idMovimenti = new Set();
+  dati.movimenti.forEach((m, indice) => {
+    for (const chiave of erroriMovimento(m, dati.categorie, oggi)) {
+      errori.push({ dove: "movimento", indice, chiave });
+    }
+    if (m && idMovimenti.has(m.id))
+      errori.push({ dove: "movimento", indice, chiave: "id.doppio" });
+    idMovimenti.add(m?.id);
+  });
+  for (const tipo of TIPI) {
+    if (!dati.categorie.some((c) => !c.eliminato && c.tipo === tipo)) {
+      errori.push({ dove: "file", indice: -1, chiave: "file.senza-categorie" });
+    }
+  }
+  return errori;
 }
