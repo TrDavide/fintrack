@@ -126,6 +126,34 @@ export function stessiDati(a, b) {
   return firma(a) === firma(b);
 }
 
+/**
+ * Import di un backup con Google collegato ("sostituisce ovunque"): i record del file
+ * diventano i più recenti e tutti gli altri che si conoscono (`attuali`: dati locali uniti
+ * a quelli di Drive) vengono eliminati logicamente, così l'eliminazione arriva anche su
+ * Drive e sugli altri dispositivi.
+ */
+export function sostituisciOvunque(attuali, nuovi, adesso) {
+  const tabella = (nome) => {
+    const nelFile = new Set(nuovi[nome].map((r) => r.id));
+    const eliminati = attuali[nome]
+      .filter((r) => !nelFile.has(r.id))
+      .map((r) => ({ ...r, eliminato: true, aggiornatoIl: adesso }));
+    const importati = nuovi[nome].map((r) => ({ ...r, aggiornatoIl: adesso }));
+    return unisciRecord(importati, eliminati);
+  };
+  return {
+    versione: VERSIONE_FORMATO,
+    categorie: tabella("categorie"),
+    movimenti: tabella("movimenti"),
+  };
+}
+
+/** I record di `dopo` nuovi o diversi rispetto a `prima` (stesso id): quelli da scrivere. */
+export function recordCambiati(prima, dopo) {
+  const precedenti = new Map(prima.map((r) => [r.id, impronta(r)]));
+  return dopo.filter((r) => precedenti.get(r.id) !== impronta(r));
+}
+
 /** Numero di movimenti non eliminati: serve al riepilogo del primo accesso. */
 export function contaMovimenti(dati) {
   return dati.movimenti.filter((m) => !m.eliminato).length;

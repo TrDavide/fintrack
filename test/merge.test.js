@@ -6,6 +6,7 @@ import {
   contaMovimenti,
   haDatiPropri,
   piuRecente,
+  sostituisciOvunque,
   stessiDati,
   trovaDoppie,
   unisci,
@@ -212,4 +213,33 @@ test("stessiDati ignora l'ordine dei record e delle chiavi", () => {
   };
   assert.ok(stessiDati(a, b));
   assert.ok(!stessiDati(a, dati([movimento("a")])));
+});
+
+test("import con Google collegato: il file vince ovunque e il resto viene eliminato", () => {
+  const vecchio = movimento("a", { aggiornatoIl: "2026-12-15T10:00:00.000Z" });
+  const soloSuDrive = movimento("d");
+  const cane = categoria("cane", "Cane");
+  const conosciuti = unisci(
+    dati([vecchio], [cane]),
+    dati([soloSuDrive]),
+    ADESSO,
+  );
+  const file = dati([movimento("a", { importoCent: 4200 }), movimento("f")]);
+  const risultato = sostituisciOvunque(conosciuti, file, ADESSO);
+  assert.deepEqual(erroriFile(risultato, OGGI), []);
+  assert.deepEqual(
+    risultato.movimenti.filter((m) => !m.eliminato).map((m) => m.id),
+    ["a", "f"],
+  );
+  assert.equal(perId(risultato.movimenti, "a").importoCent, 4200);
+  assert.equal(perId(risultato.movimenti, "d").eliminato, true);
+  assert.equal(perId(risultato.categorie, "cane").eliminato, true);
+  assert.ok(risultato.movimenti.every((m) => m.aggiornatoIl === ADESSO));
+  // Su Drive (e poi sugli altri dispositivi) vince il risultato dell'import.
+  const suDrive = unisci(
+    dati([vecchio, soloSuDrive], [cane]),
+    risultato,
+    ADESSO,
+  );
+  assert.ok(stessiDati(suDrive, risultato));
 });
