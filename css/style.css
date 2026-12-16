@@ -549,3 +549,10 @@ dialog article {
   width: auto;
   margin: 0;
 }
+
+/* ---------------------------------------------------------------- privacy */
+
+.privacy {
+  max-width: 46rem;
+  padding-block: 2rem;
+}

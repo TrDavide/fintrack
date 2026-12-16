@@ -202,6 +202,10 @@ const TESTI = {
       "È da un po' che non salvi una copia dei tuoi dati. Se il browser li cancella, un backup ti permette di recuperarli.",
     "promemoria.esporta": "Esporta ora",
     "promemoria.dopo": "Più tardi",
+    "privacy.titolo": "Privacy",
+    "privacy.testo":
+      "I tuoi dati restano nel browser e, se accedi con Google, nel tuo Google Drive. Noi non li vediamo.",
+    "privacy.link": "Dove finiscono i dati e come cancellarli",
     "persistenza.titolo": "Salvataggio nel browser",
     "persistenza.attiva":
       "Protetto: il browser non cancellerà i dati per liberare spazio.",
@@ -424,6 +428,10 @@ const TESTI = {
       "You haven't saved a copy of your data for a while. If the browser deletes it, a backup lets you recover it.",
     "promemoria.esporta": "Export now",
     "promemoria.dopo": "Later",
+    "privacy.titolo": "Privacy",
+    "privacy.testo":
+      "Your data stays in the browser and, if you sign in with Google, in your Google Drive. We never see it.",
+    "privacy.link": "Where your data goes and how to delete it",
     "persistenza.titolo": "Browser storage",
     "persistenza.attiva":
       "Protected: the browser will not delete the data to free up space.",
