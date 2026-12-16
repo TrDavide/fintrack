@@ -5,14 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com https://oauth2.googleapis.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
     <title>Bilancio</title>
+    <meta name="theme-color" content="#257de0" />
     <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icone/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="vendor/pico.min.css" />
     <link rel="stylesheet" href="css/style.css" />
+    <script src="vendor/chart.umd.min.js" defer></script>
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -88,7 +92,7 @@
       <!-- Movimenti -->
       <section id="schermata-movimenti" class="schermata" hidden>
         <h1 class="visivamente-nascosto" data-testo="movimenti.titolo"></h1>
-        <div class="navigatore-mese">
+        <div class="navigatore-mese" id="navigatore-mese">
           <button
             type="button"
             class="secondary outline"
@@ -107,7 +111,55 @@
             ›
           </button>
         </div>
-        <section class="riepilogo" data-testo-aria="riepilogo.titolo">
+        <details id="pannello-filtri" class="filtri">
+          <summary data-testo="filtri.titolo"></summary>
+          <label>
+            <span data-testo="filtri.cerca"></span>
+            <input
+              type="search"
+              id="filtro-testo"
+              maxlength="200"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            <span data-testo="filtri.tipo"></span>
+            <select id="filtro-tipo">
+              <option value="" data-testo="filtri.tutti"></option>
+              <option value="uscita" data-testo="filtri.uscite"></option>
+              <option value="entrata" data-testo="filtri.entrate"></option>
+            </select>
+          </label>
+          <div class="grid filtri-date">
+            <label>
+              <span data-testo="filtri.da"></span>
+              <input type="date" id="filtro-da" />
+            </label>
+            <label>
+              <span data-testo="filtri.a"></span>
+              <input type="date" id="filtro-a" />
+            </label>
+          </div>
+          <fieldset id="filtro-categorie">
+            <legend data-testo="filtri.categorie"></legend>
+            <div id="filtro-categorie-elenco" class="filtro-categorie"></div>
+          </fieldset>
+          <button
+            type="button"
+            class="secondary outline"
+            id="filtri-azzera"
+            data-testo="filtri.azzera"
+          ></button>
+        </details>
+        <p id="risultati-filtri" class="risultati-filtri" role="status" hidden>
+          <span id="risultati-numero"></span>
+          <strong id="risultati-totale" class="importo"></strong>
+        </p>
+        <section
+          class="riepilogo"
+          id="riepilogo-mese"
+          data-testo-aria="riepilogo.titolo"
+        >
           <div>
             <small data-testo="riepilogo.entrate"></small
             ><span id="riepilogo-entrate" class="importo entrata"></span>
@@ -121,6 +173,22 @@
             ><span id="riepilogo-saldo" class="importo"></span>
           </div>
         </section>
+        <aside id="promemoria-backup" class="promemoria" hidden>
+          <p data-testo="promemoria.testo"></p>
+          <div>
+            <button
+              type="button"
+              id="promemoria-esporta"
+              data-testo="promemoria.esporta"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="promemoria-dopo"
+              data-testo="promemoria.dopo"
+            ></button>
+          </div>
+        </aside>
         <p id="movimenti-vuoto" class="vuoto" hidden></p>
         <div id="elenco-movimenti"></div>
       </section>
@@ -128,7 +196,145 @@
       <!-- Statistiche -->
       <section id="schermata-statistiche" class="schermata" hidden>
         <h1 data-testo="statistiche.titolo"></h1>
-        <p data-testo="statistiche.presto"></p>
+        <div
+          role="group"
+          class="scelta-periodo"
+          id="scelta-periodo"
+          data-testo-aria="statistiche.periodo"
+        >
+          <button
+            type="button"
+            data-periodo="giorno"
+            data-testo="periodo.giorno"
+          ></button>
+          <button
+            type="button"
+            data-periodo="settimana"
+            data-testo="periodo.settimana"
+          ></button>
+          <button
+            type="button"
+            data-periodo="mese"
+            data-testo="periodo.mese"
+          ></button>
+          <button
+            type="button"
+            data-periodo="anno"
+            data-testo="periodo.anno"
+          ></button>
+          <button
+            type="button"
+            data-periodo="personalizzato"
+            data-testo="periodo.personalizzato"
+          ></button>
+        </div>
+        <div class="navigatore-mese" id="navigatore-periodo">
+          <button
+            type="button"
+            class="secondary outline"
+            id="periodo-precedente"
+            data-testo-aria="statistiche.precedente"
+          >
+            ‹
+          </button>
+          <h2 id="periodo-titolo" aria-live="polite"></h2>
+          <button
+            type="button"
+            class="secondary outline"
+            id="periodo-successivo"
+            data-testo-aria="statistiche.successivo"
+          >
+            ›
+          </button>
+        </div>
+        <div id="periodo-personalizzato" class="periodo-personalizzato" hidden>
+          <div class="grid">
+            <label>
+              <span data-testo="statistiche.dal"></span>
+              <input
+                type="date"
+                id="periodo-da"
+                aria-describedby="errore-periodo"
+              />
+            </label>
+            <label>
+              <span data-testo="statistiche.al"></span>
+              <input
+                type="date"
+                id="periodo-a"
+                aria-describedby="errore-periodo"
+              />
+            </label>
+          </div>
+          <small id="errore-periodo" class="errore-campo" role="alert"></small>
+          <div class="scorciatoie">
+            <button
+              type="button"
+              class="secondary outline"
+              id="ultimi-3-mesi"
+              data-testo="statistiche.ultimi-3"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="ultimi-12-mesi"
+              data-testo="statistiche.ultimi-12"
+            ></button>
+          </div>
+        </div>
+        <div
+          role="group"
+          class="scelta-vista"
+          id="scelta-vista"
+          data-testo-aria="statistiche.vista"
+        >
+          <button
+            type="button"
+            data-vista="uscita"
+            data-testo="categorie.uscite"
+          ></button>
+          <button
+            type="button"
+            data-vista="entrata"
+            data-testo="categorie.entrate"
+          ></button>
+          <button
+            type="button"
+            data-vista="saldo"
+            data-testo="riepilogo.saldo"
+          ></button>
+        </div>
+        <section id="blocco-budget" class="blocco-budget" hidden>
+          <h2 data-testo="budget.titolo"></h2>
+          <p id="budget-superati" class="uscita" hidden></p>
+          <ul id="elenco-budget" class="elenco-budget"></ul>
+        </section>
+        <p
+          id="statistiche-vuoto"
+          class="vuoto"
+          data-testo="statistiche.vuoto"
+          hidden
+        ></p>
+        <div id="statistiche-contenuto">
+          <section id="blocco-andamento" class="blocco-grafico">
+            <h2 data-testo="statistiche.andamento"></h2>
+            <div class="contenitore-grafico">
+              <canvas id="grafico-andamento" role="img"></canvas>
+            </div>
+          </section>
+          <section id="blocco-ripartizione" class="blocco-grafico">
+            <h2 data-testo="statistiche.ripartizione"></h2>
+            <div class="contenitore-grafico" id="contenitore-ripartizione">
+              <canvas id="grafico-ripartizione" role="img"></canvas>
+            </div>
+          </section>
+          <section>
+            <h2 data-testo="statistiche.totali"></h2>
+            <div class="overflow-auto">
+              <table id="tabella-statistiche" class="tabella-numeri"></table>
+            </div>
+          </section>
+        </div>
       </section>
 
       <!-- Categorie -->
@@ -172,6 +378,88 @@
               data-testo="impostazioni.lingua-aiuto"
             ></small>
           </label>
+        </article>
+        <article id="sezione-google">
+          <h2 data-testo="google.titolo"></h2>
+          <p data-testo="google.spiegazione"></p>
+          <p
+            id="google-non-configurato"
+            data-testo="google.non-configurato"
+            hidden
+          ></p>
+          <div id="google-scollegato" hidden>
+            <button
+              type="button"
+              id="google-accedi"
+              data-testo="google.accedi"
+            ></button>
+          </div>
+          <div id="google-collegato" hidden>
+            <p><strong id="google-account"></strong></p>
+            <div class="azioni-backup">
+              <button
+                type="button"
+                id="google-sincronizza"
+                data-testo="google.sincronizza"
+              ></button>
+              <button
+                type="button"
+                class="secondary outline"
+                id="google-esci"
+                data-testo="google.esci"
+              ></button>
+            </div>
+          </div>
+          <p><small id="google-stato" role="status"></small></p>
+        </article>
+        <article>
+          <h2 data-testo="backup.titolo"></h2>
+          <p data-testo="backup.spiegazione"></p>
+          <div class="azioni-backup">
+            <button
+              type="button"
+              id="esporta-json"
+              data-testo="backup.esporta"
+            ></button>
+            <button
+              type="button"
+              class="secondary"
+              id="esporta-csv"
+              data-testo="backup.esporta-csv"
+            ></button>
+            <button
+              type="button"
+              class="secondary outline"
+              id="importa-json"
+              data-testo="backup.importa"
+            ></button>
+            <input
+              type="file"
+              id="file-importa"
+              accept=".json,application/json"
+              hidden
+            />
+          </div>
+          <p><small id="ultimo-export"></small></p>
+          <div
+            id="errori-import"
+            class="errori-import"
+            role="alert"
+            hidden
+          ></div>
+        </article>
+        <article>
+          <h2 data-testo="persistenza.titolo"></h2>
+          <p id="stato-persistenza"></p>
+        </article>
+        <article>
+          <h2 data-testo="privacy.titolo"></h2>
+          <p data-testo="privacy.testo"></p>
+          <a
+            href="privacy.html"
+            id="link-privacy"
+            data-testo="privacy.link"
+          ></a>
         </article>
       </section>
     </main>
@@ -328,6 +616,22 @@
             <legend data-testo="modulo-cat.colore"></legend>
             <div id="tavolozza" class="tavolozza"></div>
           </fieldset>
+          <label id="riga-budget">
+            <span data-testo="modulo-cat.budget"></span>
+            <input
+              id="campo-budget"
+              name="budget"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-describedby="aiuto-budget errore-budget"
+            />
+            <small
+              id="aiuto-budget"
+              data-testo="modulo-cat.budget-aiuto"
+            ></small>
+            <small id="errore-budget" class="errore-campo"></small>
+          </label>
           <footer class="azioni-modulo">
             <div class="azioni-secondarie">
               <button
@@ -370,6 +674,20 @@
             </div>
           </footer>
         </div>
+      </article>
+    </dialog>
+
+    <!-- Finestra di conferma generica -->
+    <dialog id="dialogo-conferma" aria-labelledby="conferma-titolo">
+      <article>
+        <header>
+          <h2 id="conferma-titolo"></h2>
+        </header>
+        <p id="conferma-testo"></p>
+        <footer
+          id="conferma-pulsanti"
+          class="azioni-modulo azioni-conferma"
+        ></footer>
       </article>
     </dialog>
 

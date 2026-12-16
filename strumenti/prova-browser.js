@@ -7,7 +7,14 @@
 // Ogni prova stampa ✓ o ✗; alla fine il riepilogo, gli errori della console e le richieste
 // di rete verso altre origini. Esce con codice 1 se qualcosa non va.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { attesa, avviaChrome } from "./cdp.js";
 
@@ -50,8 +57,12 @@ async function v(espressione) {
   return sessione.valuta(espressione);
 }
 
-async function foto(nome) {
-  writeFileSync(join(cartella, `${nome}.png`), await sessione.screenshot());
+async function foto(nome, intera = false) {
+  await v(`(__.el("#avviso") && (__.el("#avviso").hidden = true), true)`);
+  writeFileSync(
+    join(cartella, `${nome}.png`),
+    await sessione.screenshot(intera),
+  );
 }
 
 /** Aggiunge un movimento dal modulo. */
@@ -388,6 +399,609 @@ await prova("CA-3.7 l'ultima categoria di un tipo non si elimina", () =>
   })()`),
 );
 
+// ---------------------------------------------------------------- statistiche (fase 2)
+
+/** Mostra le statistiche con un periodo e una vista, e restituisce ciò che si vede. */
+async function statistiche(azioni) {
+  return v(`(async () => {
+    location.hash = "#statistiche"; await __.pausa(300);
+    ${azioni}
+    await __.pausa(400);
+    const grafico = (id) => window.Chart.getChart(document.getElementById(id));
+    const righe = [...document.querySelectorAll("#tabella-statistiche tbody tr")].map((tr) => [...tr.cells].map((c) => c.textContent));
+    const piede = [...document.querySelectorAll("#tabella-statistiche tfoot tr")].map((tr) => [...tr.cells].map((c) => c.textContent));
+    return {
+      titolo: __.testo("#periodo-titolo"),
+      vuoto: __.visibile("#statistiche-vuoto"),
+      andamento: __.visibile("#blocco-andamento") ? grafico("grafico-andamento")?.data.labels.length : null,
+      ripartizione: __.visibile("#blocco-ripartizione") ? grafico("grafico-ripartizione")?.data.labels.length : null,
+      righe, piede,
+      larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
+    };
+  })()`);
+}
+
+await prova("carica i dati di esempio (inventati)", () =>
+  v(`(async () => {
+    const dati = await (await fetch("/data/esempio.json")).json();
+    await (await __.storage()).sostituisciTutto(dati);
+    return true;
+  })()`),
+);
+
+// Dicembre 2026 dei dati di esempio, calcolato a mano: uscite 1.105,30 €, entrate 1.812,00 €.
+await prova(
+  "CA-4.1/4.8 mese: totali uguali a quelli calcolati a mano, eliminati esclusi",
+  async () => {
+    const r = await statistiche(`
+    __.clic('[data-periodo="mese"]'); await __.pausa(200);
+    for (let i = 0; i < 120 && !__.testo("#periodo-titolo").startsWith("dicembre 2026"); i++) { __.clic("#periodo-precedente"); await __.pausa(150); }
+    __.clic('[data-vista="uscita"]');`);
+    const svago = r.righe.find((x) => x[0] === "Svago");
+    const ok =
+      r.titolo === "dicembre 2026" &&
+      r.piede[0][1] === "1.105,30\u00a0€" &&
+      svago[1] === "25,00\u00a0€" &&
+      r.andamento === 31 &&
+      r.ripartizione === r.righe.length &&
+      r.righe[0][0] === "Casa e affitto";
+    return ok ? true : r;
+  },
+);
+await foto("09-statistiche-mese", true);
+
+await prova("CA-4.5 le percentuali sommano a 100%", async () => {
+  const r = await statistiche(``);
+  const somma = r.righe.reduce(
+    (s, x) => s + Number(x[2].replace("%", "").replace(",", ".")),
+    0,
+  );
+  return Math.abs(somma - 100) <= 0.1 && r.piede[0][2] === "100,0%"
+    ? true
+    : { somma, piede: r.piede };
+});
+
+await prova("scheda Entrate e scheda Saldo", async () => {
+  const entrate = await statistiche(`__.clic('[data-vista="entrata"]');`);
+  const saldo = await statistiche(`__.clic('[data-vista="saldo"]');`);
+  const ok =
+    entrate.piede[0][1] === "1.812,00\u00a0€" &&
+    saldo.ripartizione === null &&
+    saldo.piede[0][1] === "+706,70\u00a0€" &&
+    saldo.righe[0][1] === "+1.812,00\u00a0€";
+  return ok ? true : { entrate, saldo };
+});
+await foto("10-statistiche-saldo", true);
+
+await prova(
+  "CA-4.2 anno: andamento per mese; settimana: lunedì–domenica",
+  async () => {
+    const anno = await statistiche(
+      `__.clic('[data-vista="uscita"]'); __.clic('[data-periodo="anno"]');`,
+    );
+    const settimana = await statistiche(
+      `__.clic('[data-periodo="settimana"]');`,
+    );
+    const ok =
+      anno.titolo === String(new Date().getFullYear()) &&
+      anno.andamento === 12 &&
+      /^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/.test(settimana.titolo) &&
+      (settimana.vuoto || settimana.andamento === 7);
+    return ok ? true : { anno, settimana };
+  },
+);
+
+await prova(
+  "il tooltip delle barre per categoria mostra l'importo",
+  async () => {
+    await statistiche(`__.clic('[data-periodo="mese"]'); await __.pausa(200);`);
+    return v(`(() => {
+    const grafico = window.Chart.getChart(document.getElementById("grafico-ripartizione"));
+    const etichetta = grafico.options.plugins.tooltip.callbacks.label;
+    return etichetta({ chart: grafico, parsed: { x: 45.5, y: 0 }, dataset: {} });
+  })()`).then((testo) => testo.replace(/\s/g, " ") === "45,50 €" || testo);
+  },
+);
+
+await prova("periodo Giorno: niente grafico dell'andamento", async () => {
+  const r = await statistiche(`
+    __.clic('[data-periodo="giorno"]'); await __.pausa(200);
+    // 1° dicembre 2026: affitto nei dati di esempio
+    for (let i = 0; i < 400 && __.testo("#periodo-titolo") !== "01/12/2026"; i++) { __.clic("#periodo-precedente"); await __.pausa(100); }`);
+  return r.andamento === null &&
+    r.ripartizione === 1 &&
+    r.righe[0][0] === "Casa e affitto"
+    ? true
+    : r;
+});
+
+await prova(
+  "CA-4.3/4.4 personalizzato: estremi inclusi, fine prima dell'inizio rifiutata, dettaglio per settimana",
+  async () => {
+    const r = await statistiche(`
+    __.clic('[data-periodo="personalizzato"]'); await __.pausa(200);
+    __.scrivi("#periodo-da", "2026-01-01"); __.scrivi("#periodo-a", "2026-03-31");`);
+    const errore = await v(`(async () => {
+    __.scrivi("#periodo-a", "2025-12-01"); await __.pausa(200);
+    return __.testo("#errore-periodo");
+  })()`);
+    const ok =
+      r.titolo === "01/01/2026 – 31/03/2026" &&
+      r.andamento === 14 &&
+      errore.startsWith("La data di fine");
+    return ok ? true : { r, errore };
+  },
+);
+
+await prova(
+  "CA-4.4 personalizzato di un anno: per mese; scorciatoia Ultimi 12 mesi",
+  async () => {
+    const anno = await statistiche(
+      `__.scrivi("#periodo-da", "2026-01-01"); __.scrivi("#periodo-a", "2026-12-31");`,
+    );
+    const dodici = await statistiche(`__.clic("#ultimi-12-mesi");`);
+    return anno.andamento === 12 && dodici.andamento === 12
+      ? true
+      : { anno, dodici };
+  },
+);
+
+await prova("CA-4.6 periodo senza movimenti", async () => {
+  const r = await statistiche(
+    `__.scrivi("#periodo-da", "2001-01-01"); __.scrivi("#periodo-a", "2001-01-31");`,
+  );
+  return r.vuoto && !(await v(`__.visibile("#statistiche-contenuto")`))
+    ? true
+    : r;
+});
+
+await prova(
+  "CA-4.7 statistiche leggibili a 360 px senza scorrimento orizzontale",
+  async () => {
+    const r = await statistiche(`__.clic("#ultimi-12-mesi");`);
+    return r.larghezzaOk;
+  },
+);
+await foto("11-statistiche-12-mesi");
+
+// ---------------------------------------------------------------- filtri e ricerca (fase 7)
+
+/** Apre il pannello dei filtri nella schermata Movimenti e applica `azioni`. */
+async function filtra(azioni) {
+  return v(`(async () => {
+    location.hash = "#movimenti"; await __.pausa(300);
+    __.el("#pannello-filtri").open = true;
+    ${azioni}
+    await __.pausa(400);
+    const centesimi = (testo) => {
+      const n = Number(testo.replace(/[^0-9]/g, ""));
+      return /[−-]/.test(testo) ? -n : n;
+    };
+    const righe = [...document.querySelectorAll("#elenco-movimenti .riga-movimento")];
+    return {
+      numero: __.testo("#risultati-numero"),
+      totale: __.testo("#risultati-totale"),
+      totaleCent: centesimi(__.testo("#risultati-totale") ?? ""),
+      sommaRighe: righe.reduce((s, r) => s + centesimi(r.querySelector(".importo").textContent), 0),
+      righe: righe.length,
+      descrizioni: righe.map((r) => r.querySelector(".descrizione")?.textContent ?? ""),
+      tipi: righe.map((r) => r.querySelector(".importo").classList.contains("entrata") ? "entrata" : "uscita"),
+      navigatore: __.visibile("#navigatore-mese"),
+      risultati: __.visibile("#risultati-filtri"),
+    };
+  })()`);
+}
+
+await prova("CA-11.1 «caffe» trova «Caffè» e «CAFFÈ»", async () => {
+  await v(`(async () => {
+    const s = await __.storage();
+    await s.aggiungiMovimento({ data: "2026-12-15", tipo: "uscita", importoCent: 180, categoriaId: "ristoranti", descrizione: "CAFFÈ al bar" });
+    return true;
+  })()`);
+  const attesi =
+    await v(`(async () => (await (await __.storage()).elencaMovimenti())
+    .filter((m) => !m.eliminato && /caff[eè]/i.test(m.descrizione)).length)()`);
+  const r = await filtra(`__.scrivi("#filtro-testo", "caffe");`);
+  return (
+    (r.righe === attesi &&
+      r.numero === `${attesi} risultati` &&
+      r.descrizioni.includes("CAFFÈ al bar") &&
+      r.descrizioni.includes("Caffè") &&
+      r.descrizioni.every((d) => /caff[eè]/i.test(d)) &&
+      !r.navigatore &&
+      r.risultati) || { ...r, attesi }
+  );
+});
+
+await prova(
+  "CA-11.2 il totale coincide con la somma dei risultati visibili",
+  async () => {
+    const r = await filtra("");
+    return (r.totaleCent === r.sommaRighe && r.totaleCent < 0) || r;
+  },
+);
+
+await prova("filtri per tipo, categoria e date insieme", async () => {
+  const r = await filtra(`
+    __.scrivi("#filtro-testo", "");
+    __.scrivi("#filtro-tipo", "entrata"); await __.pausa(300);
+    const casella = __.el('#filtro-categorie-elenco input[value="stipendio"]');
+    casella.checked = true; casella.dispatchEvent(new Event("change", { bubbles: true }));
+    __.scrivi("#filtro-da", "2026-10-01");
+    __.scrivi("#filtro-a", "2026-12-31");
+  `);
+  const attesi =
+    await v(`(async () => (await (await __.storage()).elencaMovimenti())
+    .filter((m) => !m.eliminato && m.categoriaId === "stipendio" && m.data >= "2026-10-01" && m.data <= "2026-12-31").length)()`);
+  const soloEntrate = await v(
+    `[...document.querySelectorAll("#filtro-categorie-elenco input")].every((c) => ["stipendio","rimborsi","regali-ricevuti","vendite","altro-entrata"].includes(c.value))`,
+  );
+  return (
+    (r.righe === attesi &&
+      attesi > 0 &&
+      r.tipi.every((x) => x === "entrata") &&
+      r.totaleCent === r.sommaRighe &&
+      soloEntrate) || { ...r, attesi, soloEntrate }
+  );
+});
+await foto("17-filtri", true);
+
+await prova("«Azzera filtri» torna al mese", async () => {
+  const r = await filtra(`__.clic("#filtri-azzera");`);
+  const campi = await v(
+    `["#filtro-testo","#filtro-tipo","#filtro-da","#filtro-a"].every((s) => __.el(s).value === "") && !document.querySelector("#filtro-categorie-elenco input:checked")`,
+  );
+  return (r.navigatore && !r.risultati && campi) || { ...r, campi };
+});
+
+await prova("CA-11.3 riaprendo l'app i filtri sono azzerati", async () => {
+  await filtra(`__.scrivi("#filtro-testo", "pizza");`);
+  await sessione.ricarica();
+  const r = await v(`(async () => {
+    location.hash = "#movimenti"; await __.pausa(400);
+    return { testo: __.el("#filtro-testo").value, navigatore: __.visibile("#navigatore-mese"), risultati: __.visibile("#risultati-filtri") };
+  })()`);
+  return (r.testo === "" && r.navigatore && !r.risultati) || r;
+});
+
+// ---------------------------------------------------------------- budget (fase 7)
+
+async function budget(azioni = "") {
+  return v(`(async () => {
+    location.hash = "#statistiche"; await __.pausa(300);
+    ${azioni}
+    await __.pausa(400);
+    return {
+      visibile: __.visibile("#blocco-budget"),
+      superati: __.visibile("#budget-superati") ? __.testo("#budget-superati") : "",
+      voci: [...document.querySelectorAll("#elenco-budget li")].map((li) => ({
+        testo: li.textContent.replace(/\\s+/g, " ").trim(),
+        superato: li.classList.contains("superato"),
+        valore: Number(li.querySelector("progress").value),
+        max: Number(li.querySelector("progress").max),
+      })),
+    };
+  })()`);
+}
+
+await prova(
+  "CA-11.4 budget del mese nelle statistiche: speso, barra e superamento",
+  async () => {
+    const r = await budget(
+      `__.clic('[data-periodo="mese"]'); __.clic('[data-vista="uscita"]');`,
+    );
+    const [primo] = r.voci;
+    const spesa = r.voci.find((x) => x.testo.includes("Spesa alimentare"));
+    return (
+      (r.visibile &&
+        r.voci.length === 3 &&
+        r.superati === "1 budget superato" &&
+        primo.testo.includes("Ristoranti") &&
+        primo.superato &&
+        primo.valore === primo.max &&
+        spesa.testo.includes("116,00 € di 400,00 €") &&
+        spesa.testo.includes("29% · restano 284,00 €") &&
+        !spesa.superato) ||
+      r
+    );
+  },
+);
+await foto("18-budget");
+
+await prova(
+  "il budget non compare con le entrate o con il periodo Anno",
+  async () => {
+    const entrate = await budget(`__.clic('[data-vista="entrata"]');`);
+    const anno = await budget(
+      `__.clic('[data-vista="uscita"]'); __.clic('[data-periodo="anno"]');`,
+    );
+    await budget(`__.clic('[data-periodo="mese"]');`);
+    return (!entrate.visibile && !anno.visibile) || { entrate, anno };
+  },
+);
+
+await prova(
+  "budget nel modulo della categoria: errore, modifica e rimozione",
+  async () => {
+    const r = await v(`(async () => {
+    const apri = async (nome) => {
+      location.hash = "#categorie"; await __.pausa(300);
+      [...document.querySelectorAll(".riga-categoria")].find((b) => b.textContent.includes(nome)).click();
+      await __.pausa(300);
+    };
+    await apri("Spesa alimentare");
+    const iniziale = __.el("#campo-budget").value;
+    __.scrivi("#campo-budget", "abc");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(300);
+    const errore = __.testo("#errore-budget");
+    __.scrivi("#campo-budget", "350");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
+    const elenco = __.testo("#categorie-uscita").replace(/\\s+/g, " ");
+    const etichetta = [...document.querySelectorAll("#categorie-uscita .riga-categoria")]
+      .find((b) => b.textContent.includes("Spesa alimentare")).getAttribute("aria-label").replace(/\\s+/g, " ");
+    await apri("Svago");
+    __.scrivi("#campo-budget", "");
+    __.clic("#modulo-categoria button[type=submit]"); await __.pausa(500);
+    const s = await __.storage();
+    const cat = Object.fromEntries((await s.elencaCategorie()).map((c) => [c.id, c.budgetMensileCent]));
+    await apri("Stipendio");
+    const nascostoEntrate = !__.visibile("#campo-budget");
+    __.clic("#categoria-annulla"); await __.pausa(300);
+    return { iniziale, errore, elenco: elenco.includes("Budget 350,00 € al mese"), etichetta: etichetta.includes("Budget 350,00 € al mese"), spesa: cat.spesa, svago: cat.svago, nascostoEntrate };
+  })()`);
+    return (
+      (r.iniziale === "400,00" &&
+        r.errore !== "" &&
+        r.elenco &&
+        r.etichetta &&
+        r.spesa === 35000 &&
+        r.svago === null &&
+        r.nascostoEntrate) ||
+      r
+    );
+  },
+);
+
+// ---------------------------------------------------------------- backup (fase 3)
+
+const cartellaDownload = mkdtempSync(join(tmpdir(), "bilancio-download-"));
+await sessione.consentiDownload(cartellaDownload);
+
+/** Aspetta che nella cartella dei download compaia un file che inizia con `prefisso`. */
+async function attendiDownload(prefisso) {
+  for (let i = 0; i < 30; i++) {
+    const trovato = readdirSync(cartellaDownload).find(
+      (f) => f.startsWith(prefisso) && !f.endsWith(".crdownload"),
+    );
+    if (trovato) return readFileSync(join(cartellaDownload, trovato), "utf8");
+    await attesa(200);
+  }
+  throw new Error(`nessun download ${prefisso}`);
+}
+
+await prova(
+  "CA-7.6 promemoria del backup con movimenti e nessun export; 'Più tardi' lo nasconde",
+  async () => {
+    const prima = await v(
+      `(async () => { location.hash = "#movimenti"; await __.pausa(400); return __.visibile("#promemoria-backup"); })()`,
+    );
+    await v(
+      `(async () => { __.clic("#promemoria-dopo"); await __.pausa(300); return true; })()`,
+    );
+    await sessione.ricarica();
+    const dopo = await v(
+      `(async () => { await __.pausa(300); return __.visibile("#promemoria-backup"); })()`,
+    );
+    return prima && !dopo ? true : { prima, dopo };
+  },
+);
+
+await prova(
+  "CA-7.7 impostazioni: nessun backup ancora, stato della persistenza",
+  () =>
+    v(`(async () => {
+    location.hash = "#impostazioni"; await __.pausa(400);
+    const persistenza = __.testo("#stato-persistenza");
+    return __.testo("#ultimo-export") === "Non hai ancora fatto un backup." && persistenza.length > 10;
+  })()`),
+);
+await foto("12-impostazioni", true);
+
+let backupScaricato;
+await prova(
+  "CA-7.1 export JSON: stesso contenuto del database, data dell'ultimo backup",
+  async () => {
+    await v(
+      `(async () => { __.clic("#esporta-json"); await __.pausa(500); return true; })()`,
+    );
+    backupScaricato = await attendiDownload("bilancio-backup-");
+    const nelDatabase = await v(
+      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+    );
+    const uguale = JSON.stringify(JSON.parse(backupScaricato)) === nelDatabase;
+    const ultimo = await v(`__.testo("#ultimo-export")`);
+    return uguale && /^Ultimo backup: \d{2}\/\d{2}\/\d{4}\.$/.test(ultimo)
+      ? true
+      : { uguale, ultimo };
+  },
+);
+
+await prova("CA-7.4 export CSV con BOM e intestazione italiana", async () => {
+  await v(
+    `(async () => { __.clic("#esporta-csv"); await __.pausa(500); return true; })()`,
+  );
+  const csv = await attendiDownload("bilancio-movimenti-");
+  return csv.startsWith("﻿Data;Tipo;Categoria;Importo (€);Descrizione")
+    ? true
+    : csv.slice(0, 80);
+});
+
+async function importaFile(nome, contenuto) {
+  const percorso = join(cartellaDownload, nome);
+  writeFileSync(percorso, contenuto);
+  await v(
+    `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
+  );
+  await sessione.scegliFile("#file-importa", percorso);
+  await attesa(600);
+}
+
+await prova(
+  "CA-7.2 file con un record non valido: rifiutato per intero, dati invariati",
+  async () => {
+    if (!backupScaricato) throw new Error("manca il backup: CA-7.1 è fallita");
+    const dati = JSON.parse(backupScaricato);
+    dati.movimenti[2].importoCent = -5;
+    const prima = await v(
+      `(async () => (await (await __.storage()).elencaMovimenti()).length)()`,
+    );
+    await importaFile("rotto.json", JSON.stringify(dati));
+    const r = await v(`(async () => ({
+    errori: __.visibile("#errori-import") ? __.testo("#errori-import") : "",
+    dialogo: __.el("#dialogo-conferma").open,
+    numero: (await (await __.storage()).elencaMovimenti()).length,
+  }))()`);
+    return r.errori.includes("Movimento n. 3") &&
+      !r.dialogo &&
+      r.numero === prima
+      ? true
+      : r;
+  },
+);
+
+await prova("CA-7.2 file non JSON rifiutato", async () => {
+  await importaFile("testo.json", "non sono un backup");
+  const errori = await v(`__.testo("#errori-import")`);
+  return errori.includes("non è un file JSON valido") ? true : errori;
+});
+
+const ridotto = (() => {
+  const dati = JSON.parse(
+    readFileSync(new URL("../data/esempio.json", import.meta.url), "utf8"),
+  );
+  dati.movimenti = dati.movimenti.slice(0, 5);
+  return JSON.stringify(dati);
+})();
+
+await prova("CA-7.3 import valido annullato: dati invariati", async () => {
+  await importaFile("valido.json", ridotto);
+  const r = await v(`(async () => {
+    const testo = __.testo("#conferma-testo");
+    const aperto = __.el("#dialogo-conferma").open;
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Annulla").click();
+    await __.pausa(400);
+    return { testo, aperto, numero: (await (await __.storage()).elencaMovimenti()).length };
+  })()`);
+  return r.aperto && r.testo.includes("(5 movimenti)") && r.numero > 5
+    ? true
+    : r;
+});
+await importaFile("valido.json", ridotto);
+await foto("13-conferma-import");
+
+await prova(
+  "import valido confermato: i dati diventano quelli del file",
+  async () => {
+    const r = await v(`(async () => {
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600);
+    return (await (await __.storage()).elencaMovimenti()).length;
+  })()`);
+    return r === 5 ? true : r;
+  },
+);
+
+await prova(
+  "CA-11.5 un backup della versione 1 (senza budget) si importa ancora",
+  async () => {
+    const vecchio = JSON.parse(ridotto);
+    vecchio.versione = 1;
+    for (const c of vecchio.categorie) delete c.budgetMensileCent;
+    await importaFile("versione-1.json", JSON.stringify(vecchio));
+    const r = await v(`(async () => {
+    const aperto = __.el("#dialogo-conferma").open;
+    if (aperto) [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600);
+    const s = await __.storage();
+    return { aperto, movimenti: (await s.elencaMovimenti()).length, budget: (await s.elencaCategorie()).every((c) => c.budgetMensileCent === null) };
+  })()`);
+    return (r.aperto && r.movimenti === 5 && r.budget) || r;
+  },
+);
+
+await prova(
+  "ripristino del backup scaricato prima (CA-7.1 su browser con altri dati)",
+  async () => {
+    if (!backupScaricato) throw new Error("manca il backup: CA-7.1 è fallita");
+    await importaFile("ripristino.json", backupScaricato);
+    await v(`(async () => {
+    [...document.querySelectorAll("#conferma-pulsanti button")].find((b) => b.textContent === "Sostituisci").click();
+    await __.pausa(600); return true;
+  })()`);
+    const nelDatabase = await v(
+      `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
+    );
+    return nelDatabase === JSON.stringify(JSON.parse(backupScaricato));
+  },
+);
+
+await prova(
+  "conferme: un doppio clic torna indietro una volta, due richieste una dopo l'altra",
+  () =>
+    v(`(async () => {
+    location.hash = "#impostazioni"; await __.pausa(300);
+    const ui = await import("/js/ui.js");
+    const pulsanti = [{ testo: "A", valore: "a" }, { testo: "B", valore: "b" }];
+    const prima = ui.chiedi({ titolo: "uno", testo: "", pulsanti });
+    const seconda = ui.chiedi({ titolo: "due", testo: "", pulsanti });
+    await __.pausa(200);
+    const a = __.el("#conferma-pulsanti button");
+    a.click(); a.click();
+    await __.pausa(400);
+    const titolo = __.testo("#conferma-titolo");
+    [...document.querySelectorAll("#conferma-pulsanti button")][1].click();
+    const risposte = [await prima, await seconda].join();
+    await __.pausa(300);
+    return risposte === "a,b" && titolo === "due" && location.hash === "#impostazioni"
+      ? true : { risposte, titolo, hash: location.hash };
+  })()`),
+);
+
+// ---------------------------------------------------------------- privacy (fase 4)
+
+await prova(
+  "CA-8.2 pagina privacy raggiungibile dalle impostazioni, in italiano e inglese",
+  async () => {
+    await v(
+      `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
+    );
+    const href = await v(`__.el("#link-privacy").href`);
+    let r;
+    try {
+      await sessione.vai(href);
+      r = await v(`({
+    it: document.querySelector("#italiano h1").textContent,
+    en: document.querySelector("#english h1").textContent,
+    visibili: __.visibile("#italiano h1") && __.visibile("#english h1"),
+    appdata: document.body.innerText.includes("drive.appdata"),
+    cancella: document.body.innerText.includes("Elimina dati app nascosti"),
+    larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
+  })`);
+      await foto("14-privacy", true);
+    } finally {
+      await sessione.vai(indirizzo); // le prove dopo continuano nell'app anche se questa fallisce
+    }
+    const ok =
+      r.it === "Dove finiscono i tuoi dati" &&
+      r.en === "Where your data goes" &&
+      r.visibili &&
+      r.appdata &&
+      r.cancella &&
+      r.larghezzaOk;
+    return ok ? true : r;
+  },
+);
+
 // ---------------------------------------------------------------- lingua e navigazione
 
 await prova(
@@ -403,8 +1017,14 @@ await prova(
     const nomi = [...document.querySelectorAll("#categorie-uscita .riga-categoria")].map((b) => b.textContent);
     location.hash = "#movimenti"; await __.pausa(400);
     const importo = __.testo("#riepilogo-entrate");
+    const d = new Date();
+    const mese = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const centesimi = (await (await __.storage()).elencaMovimenti())
+      .filter((m) => !m.eliminato && m.tipo === "entrata" && m.data.startsWith(mese))
+      .reduce((somma, m) => somma + m.importoCent, 0);
+    const atteso = "+" + new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", useGrouping: "always" }).format(centesimi / 100);
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
-      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === "+€1,500.00";
+      && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === atteso;
   })()`);
   },
 );

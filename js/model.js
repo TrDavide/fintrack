@@ -1,7 +1,9 @@
 // Regole dei dati: validazione di movimenti e categorie, conversione degli importi,
 // categorie predefinite. Solo funzioni pure: niente DOM, niente storage, niente rete.
 
-export const VERSIONE_FORMATO = 1;
+// Versione 2 (fase 7): le categorie hanno `budgetMensileCent` (null oppure centesimi > 0,
+// solo per le uscite). I file della versione 1 si convertono con convertiFile.
+export const VERSIONE_FORMATO = 2;
 
 export const TIPI = ["entrata", "uscita"];
 
@@ -68,11 +70,18 @@ export function ePredefinita(id) {
   return ID_PREDEFINITI.has(id);
 }
 
-/** Crea i record delle categorie predefinite con i timestamp indicati. */
-export function creaCategoriePredefinite(adesso) {
+/**
+ * Istante fisso delle categorie predefinite appena create: così sono identiche su ogni
+ * dispositivo e qualsiasi modifica dell'utente (più recente) vince nell'unione con Drive.
+ */
+export const ISTANTE_PREDEFINITE = "2000-01-01T00:00:00.000Z";
+
+/** Crea i record delle categorie predefinite (di norma con l'istante fisso). */
+export function creaCategoriePredefinite(adesso = ISTANTE_PREDEFINITE) {
   return CATEGORIE_PREDEFINITE.map((c) => ({
     ...c,
     rinominata: false,
+    budgetMensileCent: null,
     creatoIl: adesso,
     aggiornatoIl: adesso,
     eliminato: false,
@@ -194,10 +203,22 @@ export function erroriCampiMovimento(m, categorie, oggi) {
   return errori;
 }
 
-/** Controllo completo di un movimento prima del salvataggio. Restituisce l'elenco degli errori. */
+/**
+ * Controllo completo di un movimento prima del salvataggio. Restituisce l'elenco degli errori.
+ * Un movimento eliminato può puntare a una categoria eliminata (succede quando la categoria
+ * è stata eliminata dopo di lui), ma la categoria deve esistere ed essere dello stesso tipo.
+ */
 export function erroriMovimento(m, categorie, oggi) {
-  if (!m || typeof m !== "object") return ["movimento.non-valido"];
-  const errori = Object.values(erroriCampiMovimento(m, categorie, oggi));
+  if (!m || typeof m !== "object" || Array.isArray(m))
+    return ["movimento.non-valido"];
+  const errori = Object.values(erroriCampiMovimento(m, categorie, oggi)).filter(
+    (e) =>
+      !(
+        e === "categoria.mancante" &&
+        m.eliminato === true &&
+        categoriaEsistente(m, categorie)
+      ),
+  );
   if (typeof m.id !== "string" || m.id === "") errori.push("id.mancante");
   if (!eTimestampValido(m.creatoIl) || !eTimestampValido(m.aggiornatoIl)) {
     errori.push("timestamp.non-valido");
@@ -207,6 +228,10 @@ export function erroriMovimento(m, categorie, oggi) {
     errori.push("campi.in-piu");
   }
   return errori;
+}
+
+function categoriaEsistente(m, categorie) {
+  return categorie.some((c) => c.id === m.categoriaId && c.tipo === m.tipo);
 }
 
 // ---------------------------------------------------------------- categorie
@@ -220,6 +245,7 @@ const CAMPI_CATEGORIA = [
   "creatoIl",
   "aggiornatoIl",
   "eliminato",
+  "budgetMensileCent",
 ];
 
 const FORMATO_COLORE = /^#[0-9a-f]{6}$/;
@@ -261,9 +287,26 @@ export function nomeGiaUsato(nome, tipo, idEscluso, categorie, nomeVisibile) {
   );
 }
 
+/**
+ * Budget mensile: null (nessuno) oppure centesimi interi tra 1 e il massimo degli importi,
+ * e solo per le categorie di uscita. Restituisce la chiave dell'errore oppure null.
+ */
+export function erroreBudget(budgetCent, tipo) {
+  if (budgetCent === null) return null;
+  if (
+    !Number.isInteger(budgetCent) ||
+    budgetCent <= 0 ||
+    budgetCent > IMPORTO_MASSIMO_CENT
+  ) {
+    return "budget.non-valido";
+  }
+  return tipo === "uscita" ? null : "budget.solo-uscite";
+}
+
 /** Controllo completo di una categoria (struttura del record). */
 export function erroriCategoria(c) {
-  if (!c || typeof c !== "object") return ["categoria.non-valida"];
+  if (!c || typeof c !== "object" || Array.isArray(c))
+    return ["categoria.non-valida"];
   const errori = [];
   if (typeof c.id !== "string" || c.id === "" || c.id.length > 64) {
     errori.push("id.mancante");
@@ -276,6 +319,8 @@ export function erroriCategoria(c) {
     errori.push("colore.non-valido");
   }
   if (typeof c.rinominata !== "boolean") errori.push("rinominata.non-valida");
+  if (erroreBudget(c.budgetMensileCent, c.tipo))
+    errori.push("budget.non-valido");
   if (!eTimestampValido(c.creatoIl) || !eTimestampValido(c.aggiornatoIl)) {
     errori.push("timestamp.non-valido");
   }
@@ -297,4 +342,81 @@ export function eUltimaDelTipo(categoria, categorie) {
   return !categorie.some(
     (c) => c.id !== categoria.id && !c.eliminato && c.tipo === categoria.tipo,
   );
+}
+
+// ---------------------------------------------------------------- file (backup e Drive)
+
+export const DIMENSIONE_MASSIMA_FILE = 10 * 1024 * 1024; // 10 MB
+const CAMPI_FILE = ["versione", "categorie", "movimenti"];
+
+/**
+ * Controlla un file di backup (o scaricato da Drive) già letto con JSON.parse.
+ * Restituisce l'elenco degli errori: [{ dove: "file"|"categoria"|"movimento", indice, chiave }].
+ * Il file è accettato solo se l'elenco è vuoto: niente import a metà.
+ */
+/**
+ * Converte un file di una versione precedente nel formato attuale, prima di controllarlo.
+ * Versione 1 → 2: ogni categoria riceve `budgetMensileCent: null`.
+ * Ciò che non riconosce lo lascia com'è: sarà erroriFile a rifiutarlo.
+ */
+export function convertiFile(dati) {
+  if (
+    !dati ||
+    typeof dati !== "object" ||
+    dati.versione !== 1 ||
+    !Array.isArray(dati.categorie)
+  ) {
+    return dati;
+  }
+  return {
+    ...dati,
+    versione: 2,
+    categorie: dati.categorie.map((c) =>
+      c &&
+      typeof c === "object" &&
+      !Array.isArray(c) &&
+      !("budgetMensileCent" in c)
+        ? { ...c, budgetMensileCent: null }
+        : c,
+    ),
+  };
+}
+
+export function erroriFile(dati, oggi) {
+  const errore = (chiave) => [{ dove: "file", indice: -1, chiave }];
+  if (!dati || typeof dati !== "object" || Array.isArray(dati))
+    return errore("file.non-valido");
+  if (dati.versione !== VERSIONE_FORMATO) return errore("file.versione");
+  if (!Array.isArray(dati.categorie) || !Array.isArray(dati.movimenti)) {
+    return errore("file.non-valido");
+  }
+  if (Object.keys(dati).some((k) => !CAMPI_FILE.includes(k)))
+    return errore("campi.in-piu");
+
+  const errori = [];
+  const idCategorie = new Set();
+  dati.categorie.forEach((c, indice) => {
+    for (const chiave of erroriCategoria(c))
+      errori.push({ dove: "categoria", indice, chiave });
+    if (c && idCategorie.has(c.id))
+      errori.push({ dove: "categoria", indice, chiave: "id.doppio" });
+    idCategorie.add(c?.id);
+  });
+  if (errori.length > 0) return errori;
+
+  const idMovimenti = new Set();
+  dati.movimenti.forEach((m, indice) => {
+    for (const chiave of erroriMovimento(m, dati.categorie, oggi)) {
+      errori.push({ dove: "movimento", indice, chiave });
+    }
+    if (m && idMovimenti.has(m.id))
+      errori.push({ dove: "movimento", indice, chiave: "id.doppio" });
+    idMovimenti.add(m?.id);
+  });
+  for (const tipo of TIPI) {
+    if (!dati.categorie.some((c) => !c.eliminato && c.tipo === tipo)) {
+      errori.push({ dove: "file", indice: -1, chiave: "file.senza-categorie" });
+    }
+  }
+  return errori;
 }

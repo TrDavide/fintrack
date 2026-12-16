@@ -3,6 +3,7 @@
 :root {
   /* Pico cambia i suoi colori dentro i pulsanti: le righe usano questi, presi da Pico. */
   --colore-testo: #373c44;
+  --colore-testo-tenue: #646b79;
   --colore-bordo: #e7eaf0;
   --colore-entrata: #006c10;
   --colore-uscita: #c62828;
@@ -12,6 +13,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --colore-testo: #c2c7d0;
+    --colore-testo-tenue: #8891a4;
     --colore-bordo: #202632;
     --colore-entrata: #53c556;
     --colore-uscita: #ff7a7a;
@@ -420,4 +422,224 @@ dialog article {
 .benvenuto {
   max-width: 36rem;
   margin: 2rem auto;
+}
+
+/* ---------------------------------------------------------------- statistiche */
+
+.scelta-periodo,
+.scelta-vista {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.scelta-periodo button,
+.scelta-vista button {
+  flex: 1 1 auto;
+  padding-inline: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.periodo-personalizzato .scorciatoie {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.periodo-personalizzato .scorciatoie button {
+  width: auto;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.blocco-grafico {
+  margin-bottom: 2rem;
+}
+
+.blocco-grafico h2,
+#statistiche-contenuto h2 {
+  font-size: 1.1rem;
+}
+
+.contenitore-grafico {
+  position: relative;
+  height: 16rem;
+}
+
+.tabella-numeri td.numero,
+.tabella-numeri th.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tabella-numeri tfoot td,
+.tabella-numeri tfoot th {
+  font-weight: 700;
+}
+
+.tabella-numeri .pallino {
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+@media (max-width: 575px) {
+  .tabella-numeri {
+    font-size: 0.9rem;
+  }
+
+  .tabella-numeri :is(th, td) {
+    padding-inline: 0.4rem;
+  }
+
+  /* Sul telefono la colonna con il numero di movimenti si nasconde. */
+  .tabella-numeri .col-numero {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- backup */
+
+.azioni-backup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.azioni-backup button {
+  width: auto;
+  margin: 0;
+}
+
+.errori-import {
+  color: var(--pico-del-color);
+}
+
+.azioni-conferma {
+  justify-content: flex-end;
+}
+
+.azioni-conferma button {
+  width: auto;
+  margin: 0;
+}
+
+.promemoria {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--pico-border-radius);
+  border-left: 4px solid var(--pico-primary);
+  background: var(--pico-card-background-color);
+  box-shadow: var(--pico-card-box-shadow);
+}
+
+.promemoria p {
+  margin-bottom: 0.75rem;
+}
+
+.promemoria div {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.promemoria button {
+  width: auto;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- privacy */
+
+.privacy {
+  max-width: 46rem;
+  padding-block: 2rem;
+}
+
+/* ---------------------------------------------------------------- filtri (fase 7) */
+
+.filtri {
+  margin-bottom: 1rem;
+}
+
+.filtri > summary {
+  font-weight: 600;
+}
+
+.filtro-categorie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.filtro-categorie label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.filtro-categorie input {
+  margin: 0;
+}
+
+.risultati-filtri {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--colore-bordo);
+  border-radius: var(--pico-border-radius);
+}
+
+/* ---------------------------------------------------------------- budget (fase 7) */
+
+.blocco-budget {
+  margin-bottom: 1.5rem;
+}
+
+.elenco-budget {
+  padding: 0;
+}
+
+.elenco-budget li {
+  list-style: none;
+  margin-bottom: 0.75rem;
+}
+
+.voce-budget-testo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.voce-budget-testo .cifre {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.elenco-budget progress {
+  margin: 0.35rem 0 0.15rem;
+}
+
+.elenco-budget .superato progress {
+  --pico-progress-color: var(--colore-uscita);
+}
+
+.dettaglio-budget {
+  color: var(--colore-testo-tenue);
+}
+
+.superato .dettaglio-budget {
+  color: var(--colore-uscita);
+  font-weight: 600;
+}
+
+.budget-categoria {
+  display: block;
+  font-size: 0.85em;
+  color: var(--colore-testo-tenue);
 }

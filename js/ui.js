@@ -39,9 +39,15 @@ export function applicaTesti(radice = document) {
   }
 }
 
-/** Avvisa gli altri moduli che i dati sono cambiati. */
-export function segnalaCambiamento() {
-  document.dispatchEvent(new CustomEvent("dati-cambiati"));
+/**
+ * Avvisa gli altri moduli che i dati sono cambiati, così le schermate si aggiornano.
+ * `origine`: "utente" (movimenti, categorie, import: vanno sincronizzati),
+ * "sincronizzazione" (dati arrivati da Drive) o "interfaccia" (lingua, preferenze).
+ */
+export function segnalaCambiamento(origine = "utente") {
+  document.dispatchEvent(
+    new CustomEvent("dati-cambiati", { detail: { origine } }),
+  );
 }
 
 // ---------------------------------------------------------------- errori dei campi
@@ -61,6 +67,8 @@ export function mostraErrore(campo, errore, chiave, parametri) {
 // Ogni finestra aperta aggiunge una voce alla cronologia: il tasto "indietro"
 // del browser (o del telefono) la chiude senza salvare.
 const finestreAperte = [];
+// Finestre per cui history.back() è già stato chiamato: un doppio clic non torna indietro due volte.
+const inChiusura = new Set();
 
 export function apriFinestra(dialogo) {
   if (dialogo.open) return;
@@ -70,12 +78,15 @@ export function apriFinestra(dialogo) {
 }
 
 export function chiudiFinestra(dialogo) {
-  if (!dialogo.open) return;
-  if (history.state?.finestra === dialogo.id) history.back();
-  else chiudiSubito(dialogo);
+  if (!dialogo.open || inChiusura.has(dialogo)) return;
+  if (history.state?.finestra === dialogo.id) {
+    inChiusura.add(dialogo);
+    history.back();
+  } else chiudiSubito(dialogo);
 }
 
 function chiudiSubito(dialogo) {
+  inChiusura.delete(dialogo);
   const indice = finestreAperte.indexOf(dialogo);
   if (indice >= 0) finestreAperte.splice(indice, 1);
   if (dialogo.open) dialogo.close();
@@ -94,6 +105,47 @@ export function preparaFinestre() {
       chiudiFinestra(dialogo);
     });
   }
+}
+
+// ---------------------------------------------------------------- conferme
+
+/**
+ * Chiede una scelta in una finestra. `pulsanti`: [{ testo, valore, classe }].
+ * Restituisce il valore del pulsante premuto, oppure null se la finestra viene chiusa.
+ */
+// Una richiesta alla volta: se ne arriva un'altra mentre una è aperta, aspetta il suo turno.
+let ultimaRichiesta = Promise.resolve();
+
+export function chiedi(opzioni) {
+  const risposta = ultimaRichiesta.then(() => chiediOra(opzioni));
+  ultimaRichiesta = risposta.catch(() => {});
+  return risposta;
+}
+
+function chiediOra({ titolo, testo, pulsanti }) {
+  const dialogo = $("dialogo-conferma");
+  $("conferma-titolo").textContent = titolo;
+  $("conferma-testo").textContent = testo;
+  const contenitore = $("conferma-pulsanti");
+  svuota(contenitore);
+  return new Promise((risolvi) => {
+    let scelta = null;
+    dialogo.addEventListener("close", () => risolvi(scelta), { once: true });
+    for (const p of pulsanti) {
+      const pulsante = crea("button", {
+        testo: p.testo,
+        classe: p.classe ?? "",
+        attributi: { type: "button" },
+      });
+      pulsante.addEventListener("click", () => {
+        if (!dialogo.open || inChiusura.has(dialogo)) return; // doppio clic
+        scelta = p.valore;
+        chiudiFinestra(dialogo);
+      });
+      contenitore.append(pulsante);
+    }
+    apriFinestra(dialogo);
+  });
 }
 
 // ---------------------------------------------------------------- avvisi

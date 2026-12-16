@@ -12,7 +12,8 @@ va segnalato e deciso insieme, non scelto da soli.
 ## 1. Obiettivo
 
 Un tracker personale di entrate e uscite, **gratuito** e **privato**, pubblicato con GitHub Pages
-dalla repository `project-moneytracking/bilancio-app`. Chiunque abbia il link può:
+dalla repository `project-moneytracking/fintrack` (`https://project-moneytracking.github.io/fintrack/`).
+Chiunque abbia il link può:
 
 - registrare entrate e uscite con importo, data, categoria e descrizione;
 - gestire le proprie categorie;
@@ -312,7 +313,17 @@ I filtri non vengono salvati.
 - **CA-11.2** Il totale mostrato coincide con la somma dei risultati visibili.
 - **CA-11.3** Chiudendo e riaprendo l'app i filtri sono azzerati.
 
-**Budget per categoria.** Previsto in fase 7; i dettagli sono tra le domande aperte (§8).
+**Budget per categoria** (deciso il 16/12/2026). Solo mensile e solo per le categorie di uscita:
+nel modulo della categoria un campo facoltativo "Budget mensile" (stesse regole dell'importo,
+vuoto = nessun budget); nell'elenco delle categorie "Budget 400,00 € al mese". Nelle Statistiche,
+con il periodo Mese e le schede Uscite o Saldo, il blocco "Budget del mese": per ogni categoria
+speso e budget, barra, percentuale e "restano …" oppure, se superato, barra rossa e "superato di …";
+in cima "N budget superati". Nessuna notifica. Nuovo campo `budgetMensileCent` sulla categoria:
+formato versione 2, con conversione automatica dei backup e dei file su Drive della versione 1.
+
+- **CA-11.4** Con un budget di 20,00 € e 22,00 € spesi nel mese, la barra è rossa, compare
+  "superato di 2,00 €" e in cima "1 budget superato".
+- **CA-11.5** Un backup della versione 1 si importa ancora; le categorie risultano senza budget.
 
 ---
 
@@ -381,19 +392,15 @@ Decise in questa sessione, da applicare con una PR separata:
    tracciamento contraddicono `CLAUDE.md` e i requisiti di privacy. Proposta: spostarle in un
    elenco "mai", oppure tenerle sapendo che richiederebbero di rivedere i principi del progetto.
    Da decidere insieme al socio.
-2. **Riconoscere l'account Google** (fase 5, §4.9 "Account diverso"): come sapere quale account
-   ha usato l'ultima volta il browser restando con il solo permesso `drive.appdata` e senza
-   salvare dati personali in chiaro. Da verificare sulla documentazione di Google in fase 5.
-3. **Import con Google collegato** (fase 3/5): un import che "sostituisce tutto" verrebbe in parte
-   annullato dalla sincronizzazione successiva, perché i record presenti solo su Drive tornerebbero.
-   Va deciso il comportamento (es. sostituire anche su Drive, con una seconda conferma).
-4. **Budget per categoria** (fase 7): mensile o anche per altri periodi? Avvisi al superamento?
-   Come si mostra nelle statistiche? Serve un campo o una tabella nuova (quindi `versione: 2`).
-5. **Nome e visibilità della repository:** `CLAUDE.md` e questa specifica parlano di
-   `bilancio-app` pubblica, ma il lavoro si sta facendo in `project-moneytracking/fintrack`, che
-   il 16/12/2026 è **privata**. Va deciso il nome definitivo (e aggiornato in `CLAUDE.md` e qui).
-   Con un'organizzazione GitHub gratuita, Pages funziona solo con repository pubbliche: va resa
-   pubblica prima della fase 4.
+2. ~~**Riconoscere l'account Google**~~ — proposta in fase 5: identificativo dell'utente da
+   `about.get` (accetta il permesso `drive.appdata`); sul dispositivo solo la sua impronta SHA-256,
+   l'email solo in memoria. In attesa di conferma.
+3. ~~**Import con Google collegato**~~ — deciso il 16/12/2026: "sostituisce ovunque", con una
+   seconda conferma (vedi `CLAUDE.md`, "Storage locale").
+4. ~~**Budget per categoria**~~ — deciso il 16/12/2026: mensile, solo uscite, barra nelle
+   Statistiche del mese, nessuna notifica (vedi §4.11).
+5. ~~**Nome e visibilità della repository:**~~ — deciso il 16/12/2026: si tiene `fintrack`, resa
+   pubblica, con Pages da `main`.
 6. **Nomi tradotti delle categorie predefinite** (CA-3.8): come distinguere nel modello dei dati
    una categoria predefinita mai rinominata (nome tradotto in base alla lingua) da una rinominata
    (nome dell'utente). Proposta: per le predefinite non rinominate `nome` resta il nome italiano

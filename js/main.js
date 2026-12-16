@@ -5,6 +5,9 @@ import { t } from "./testi.js";
 import { $, preparaAvvisi, preparaFinestre } from "./ui.js";
 import { mostraMovimenti, preparaMovimenti } from "./ui-movimenti.js";
 import { mostraCategorie, preparaCategorie } from "./ui-categorie.js";
+import { mostraStatistiche, preparaStatistiche } from "./ui-statistiche.js";
+import { preparaBackup } from "./ui-backup.js";
+import { preparaSincronizzazione } from "./ui-sincronizzazione.js";
 import {
   benvenutoVisto,
   caricaLingua,
@@ -15,7 +18,7 @@ import {
 
 const SCHERMATE = {
   movimenti: mostraMovimenti,
-  statistiche: async () => {},
+  statistiche: mostraStatistiche,
   categorie: mostraCategorie,
   impostazioni: mostraImpostazioni,
 };
@@ -62,6 +65,14 @@ function mostraErroreAvvio(errore) {
   box.hidden = false;
 }
 
+/** App installabile e offline (fase 6): il service worker salva i file dell'app. */
+function registraServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker
+    .register("service-worker.js")
+    .catch((errore) => console.warn("Service worker non registrato", errore));
+}
+
 async function avvia() {
   try {
     await storage.apri();
@@ -74,6 +85,8 @@ async function avvia() {
   preparaAvvisi();
   preparaMovimenti();
   preparaCategorie();
+  preparaStatistiche();
+  preparaBackup();
   preparaImpostazioni();
   preparaBenvenuto(() => {
     if (location.hash === "#movimenti") seguiIndirizzo();
@@ -84,7 +97,9 @@ async function avvia() {
     if (schermataAttuale && schermataAttuale !== "benvenuto")
       SCHERMATE[schermataAttuale]();
   });
+  await preparaSincronizzazione();
   await seguiIndirizzo();
+  registraServiceWorker();
 }
 
 avvia();

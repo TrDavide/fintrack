@@ -129,6 +129,51 @@ class Sessione {
     ]);
   }
 
+  /**
+   * Risponde al posto della rete alle richieste che corrispondono ai `modelli`
+   * (es. "https://www.googleapis.com/*"). `gestore({ url, metodo, intestazioni, corpo })`
+   * restituisce { stato, intestazioni, corpo }.
+   */
+  async intercetta(modelli, gestore) {
+    this.ascoltatori.push(async ({ method, params }) => {
+      if (method !== "Fetch.requestPaused") return;
+      const { request } = params;
+      let risposta;
+      try {
+        risposta = await gestore({
+          url: request.url,
+          metodo: request.method,
+          intestazioni: request.headers,
+          corpo: request.postData ?? "",
+        });
+      } catch (errore) {
+        risposta = { stato: 500, corpo: String(errore) };
+      }
+      const intestazioni = Object.entries(risposta.intestazioni ?? {}).map(
+        ([name, value]) => ({ name, value: String(value) }),
+      );
+      await this.invia("Fetch.fulfillRequest", {
+        requestId: params.requestId,
+        responseCode: risposta.stato,
+        responseHeaders: intestazioni,
+        body: Buffer.from(risposta.corpo ?? "").toString("base64"),
+      });
+    });
+    await this.invia("Fetch.enable", {
+      patterns: modelli.map((urlPattern) => ({ urlPattern })),
+    });
+  }
+
+  /** Simula l'assenza di rete (offline = true) o il suo ritorno. */
+  async rete(offline) {
+    await this.invia("Network.emulateNetworkConditions", {
+      offline,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+  }
+
   attendiCaricamento() {
     return new Promise((risolvi, rifiuta) => {
       const timer = setTimeout(
@@ -195,12 +240,35 @@ class Sessione {
   }
 
   async dimensioni(larghezza, altezza, telefono) {
+    this.misure = { larghezza, altezza, telefono };
+    await this.impostaMisure(larghezza, altezza, telefono);
+  }
+
+  async impostaMisure(larghezza, altezza, telefono) {
     await this.invia("Emulation.setDeviceMetricsOverride", {
       width: larghezza,
       height: altezza,
       deviceScaleFactor: 1,
       mobile: telefono,
     });
+  }
+
+  /** I file scaricati dalla pagina finiscono in `cartella`. */
+  async consentiDownload(cartella) {
+    await this.invia("Page.setDownloadBehavior", {
+      behavior: "allow",
+      downloadPath: cartella,
+    });
+  }
+
+  /** Sceglie `percorso` nel campo file indicato dal selettore CSS. */
+  async scegliFile(selettore, percorso) {
+    const { root } = await this.invia("DOM.getDocument");
+    const { nodeId } = await this.invia("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: selettore,
+    });
+    await this.invia("DOM.setFileInputFiles", { files: [percorso], nodeId });
   }
 
   async tema(scuro) {
@@ -211,10 +279,40 @@ class Sessione {
     });
   }
 
-  async screenshot() {
-    const { data } = await this.invia("Page.captureScreenshot", {
-      format: "png",
-    });
+  /** Screenshot della finestra, o dell'intera pagina con `intera = true`. */
+  async screenshot(intera = false) {
+    if (!intera) {
+      const { data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      });
+      return Buffer.from(data, "base64");
+    }
+    // Si allunga temporaneamente la finestra fino all'altezza del contenuto,
+    // poi si torna sempre alle misure impostate con `dimensioni` (anche se la foto fallisce).
+    const { cssContentSize, cssLayoutViewport } = await this.invia(
+      "Page.getLayoutMetrics",
+    );
+    this.misure ??= {
+      larghezza: cssLayoutViewport.clientWidth,
+      altezza: cssLayoutViewport.clientHeight,
+      telefono: false,
+    };
+    let data;
+    try {
+      await this.impostaMisure(
+        this.misure.larghezza,
+        Math.ceil(cssContentSize.height),
+        this.misure.telefono,
+      );
+      await attesa(400);
+      ({ data } = await this.invia("Page.captureScreenshot", {
+        format: "png",
+      }));
+    } finally {
+      const { larghezza, altezza, telefono } = this.misure;
+      await this.impostaMisure(larghezza, altezza, telefono);
+      await attesa(200);
+    }
     return Buffer.from(data, "base64");
   }
 }

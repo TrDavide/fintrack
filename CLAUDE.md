@@ -14,13 +14,13 @@ Principi fondamentali:
 - **Italiano e inglese:** interfaccia in italiano (predefinita) con la possibilità di passare
   all'inglese. Tutti i testi stanno in `js/testi.js`.
 
-Organizzazione GitHub: `project-moneytracking`, repository `bilancio-app` (pubblica, solo codice).
-Nota: il lavoro si sta facendo nella repository `fintrack`, oggi privata; nome e visibilità
-definitivi sono una domanda aperta di `SPEC.md` (§8).
+Organizzazione GitHub: `project-moneytracking`, repository `fintrack` (pubblica, solo codice;
+decisione del 16/12/2026). Sito: `https://project-moneytracking.github.io/fintrack/`,
+pubblicato con GitHub Pages dal branch `main`.
 
 ## Stato del progetto
 
-Fase attuale: **1 — prototipo**.
+Fase attuale: **7 — rifiniture: filtri e budget** (ultima fase del piano).
 
 1. Prototipo: inserimento dei movimenti, elenco, gestione categorie, salvataggio in IndexedDB
 2. Statistiche e grafici per periodo e per categoria
@@ -39,8 +39,11 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
   Nessun framework, nessun build step.
 - IndexedDB tramite Dexie.js v4 per i dati nel browser.
 - Pico CSS v2 per lo stile; `css/style.css` solo per le aggiunte.
-- Chart.js v4 per i grafici.
-- Day.js con il plugin `isoWeek` (settimane da lunedì a domenica).
+- Chart.js v4 per i grafici, nella versione `chart.umd.min.js` caricata come script classico
+  (`<script src defer>`): la versione a moduli importa `@kurkle/color` per nome e senza build
+  non si carica. Solo `charts.js` usa `window.Chart`.
+- Niente libreria per le date (Day.js tolto il 16/12/2026: la sua versione a moduli non si carica
+  senza build). Settimane ISO da lunedì a domenica, mesi e periodi sono funzioni pure in `stats.js`.
 - Importi formattati con `Intl.NumberFormat` in `it-IT` o `en-GB` secondo la lingua, sempre in euro
   (`style: 'currency', currency: 'EUR', useGrouping: 'always'`). Tutto in `js/testi.js`.
 - Fase 5: Google Identity Services (token model, `google.accounts.oauth2.initTokenClient`)
@@ -53,12 +56,14 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
 ## Struttura
 
 ```
-bilancio-app/
+fintrack/
 ├── index.html
 ├── privacy.html       # dove finiscono i dati e come cancellarli
+├── manifest.webmanifest # nome, colori e icone dell'app installabile
+├── service-worker.js  # salva i file dell'app per l'uso offline (mai le richieste a Google)
 ├── .nojekyll          # Pages serve i file senza elaborarli
 ├── css/style.css
-├── icone/             # icona dell'app (SVG)
+├── icone/             # icona dell'app: SVG e PNG (192, 512, maskable, apple-touch-icon)
 ├── js/
 │   ├── main.js        # avvio e navigazione tra le schermate
 │   ├── testi.js       # testi in italiano e inglese, formati di importi e date
@@ -74,11 +79,14 @@ bilancio-app/
 │   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
 │   ├── ui-categorie.js    # schermata Categorie
-│   └── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
+│   ├── ui-statistiche.js  # schermata Statistiche
+│   ├── ui-backup.js       # export/import dall'interfaccia, promemoria, persistenza
+│   ├── ui-impostazioni.js # Impostazioni, Benvenuto, lingua
+│   └── ui-sincronizzazione.js # accesso Google, stato, riepilogo, Esci
 ├── vendor/            # librerie esterne copiate in locale
 ├── data/esempio.json  # solo dati INVENTATI, per sviluppo e test
 ├── test/              # test delle funzioni pure (node --test)
-├── strumenti/         # prova nel browser (Chrome senza finestra), solo per sviluppo
+├── strumenti/         # prove nel browser (Chrome senza finestra, Google finto), solo per sviluppo
 ├── package.json       # solo per i test: nessuna dipendenza, nessun build
 ├── .gitignore         # include CLAUDE.local.md
 └── README.md
@@ -93,11 +101,11 @@ non vanno nel backup e non si sincronizzano).
 
 ```json
 {
-  "versione": 1,
+  "versione": 2,
   "categorie": [
     {
       "id": "casa", "nome": "Casa e affitto", "tipo": "uscita", "colore": "#257de0",
-      "rinominata": false, "creatoIl": "2026-12-16T11:08:00Z",
+      "rinominata": false, "budgetMensileCent": 40000, "creatoIl": "2026-12-16T11:08:00Z",
       "aggiornatoIl": "2026-12-16T11:08:00Z", "eliminato": false
     }
   ],
@@ -132,7 +140,13 @@ Regole:
 - Le categorie predefinite hanno `id` fissi (es. `casa`, `stipendio`). Finché `rinominata` è
   `false` il nome mostrato è la traduzione in `testi.js` (`nome` conserva quello italiano);
   quando l'utente cambia il nome si salva il suo e `rinominata` diventa `true`.
+  Appena create hanno `creatoIl` e `aggiornatoIl` fissi (`2000-01-01T00:00:00.000Z`): sono identiche
+  su ogni dispositivo e qualsiasi modifica dell'utente vince nell'unione con Drive.
 - `tipo` vale solo `"entrata"` o `"uscita"`; una categoria ha lo stesso tipo dei suoi movimenti.
+- `budgetMensileCent` (versione 2, fase 7): `null` oppure centesimi interi > 0, solo per le categorie
+  di uscita. È un budget al mese: le Statistiche, con il periodo Mese, mostrano speso/budget.
+- Versione 2 (16/12/2026): i file della versione 1 (backup e Drive) si convertono con `convertiFile`
+  in `model.js` prima del controllo; IndexedDB passa alla versione 2 con `upgrade()` in `storage.js`.
 - Una categoria usata da almeno un movimento non eliminato non si può eliminare.
 - Se il formato cambia, aumentare `versione` e gestire la migrazione (Dexie `version().upgrade()`
   e conversione dei file vecchi in `backup.js` e `sync.js`).
@@ -145,12 +159,20 @@ Regole:
   `eliminaMovimento(id)`, `elencaCategorie()`, `salvaCategoria(c)`, `eliminaCategoria(id)`,
   `esportaTutto()`, `sostituisciTutto(dati)`, `richiediPersistenza()`; inoltre
   `ripristinaMovimento(id)`, `creaCategorieIniziali()`, `spostaEdEliminaCategoria(daId, aId)`,
-  `leggiImpostazione(chiave)`, `salvaImpostazione(chiave, valore)`.
+  `leggiImpostazione(chiave)`, `salvaImpostazione(chiave, valore)`; per la fase 5
+  `unisciDati(remoto)`, `sostituisciOvunqueDati(dati, remoto)`, `svuotaDati()`, `cancellaTutto()`.
 - `storage.js` valida ogni record con `model.js` prima di salvarlo.
 - Dopo il primo salvataggio chiamare `navigator.storage.persist()` e mostrare l'esito
   nelle impostazioni.
 - Senza accesso Google, l'app ricorda di fare un backup (es. ultimo export più vecchio di 30 giorni).
 - L'import sostituisce tutti i dati: chiedere conferma e suggerire prima un export.
+  Il file viene controllato per intero (`erroriFile` in `model.js`, max 10 MB): se anche un solo
+  record non è valido si rifiuta tutto. `sostituisciTutto` lo ricontrolla prima di scrivere.
+- Con Google collegato l'import "sostituisce ovunque" (decisione del 16/12/2026): dopo una seconda
+  conferma, i record del file ricevono `aggiornatoIl` attuale e tutti gli altri conosciuti (locali e
+  su Drive) vengono eliminati logicamente; poi si sincronizza, così vale anche sugli altri dispositivi.
+- CSV per Excel: solo movimenti non eliminati, UTF-8 con BOM; in italiano `;` e virgola decimale,
+  in inglese `,` e punto; uscite con il meno; testi che iniziano con `= + - @` preceduti da `'`.
 
 ## Sincronizzazione con Google Drive (fase 5)
 
@@ -169,10 +191,29 @@ Regole:
 - `merge.js` (funzioni pure): unione per `id`; se lo stesso record esiste da entrambe le parti
   vince quello con `aggiornatoIl` più recente; le eliminazioni logiche si propagano come
   qualsiasi altra modifica.
+- `merge.js` rende anche coerente il risultato: una categoria eliminata altrove ma usata da un
+  movimento non eliminato torna attiva; le categorie doppie (stesso tipo e stesso campo `nome`,
+  senza maiuscole) si fondono nella più vecchia (`creatoIl`, poi `id` minore).
 - Al primo accesso su un dispositivo che ha già dati locali: unire, non sovrascrivere.
-- Sincronizzare all'apertura (se l'utente è già collegato), dopo ogni salvataggio e con un
-  pulsante "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
+- Riconoscere l'account: `about?fields=user(permissionId,emailAddress)` (basta `drive.appdata`).
+  Sul dispositivo si salva solo l'impronta SHA-256 di `permissionId` (`ultimoAccount`); l'email
+  resta in memoria, solo per mostrarla.
+- Sincronizzare dopo ogni salvataggio, al ritorno online e con il pulsante "Sincronizza ora".
+  All'apertura, se l'utente è già collegato, il token non c'è più (è solo in memoria) e Google
+  ne dà uno nuovo solo dopo un clic: l'app carica lo script di Google e mostra un avviso con
+  "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
 - Client ID OAuth in `js/config.js`: è pubblico e può stare nel codice. Non esiste client secret.
+
+## App installabile e offline (fase 6)
+
+- `manifest.webmanifest` con `start_url` e `scope` relativi (`./`): il sito sta in `/fintrack/`.
+- `service-worker.js` salva alla prima visita tutti i file elencati in `FILE` e li serve dalla
+  cache; le richieste verso altre origini (Google) non le tocca mai e non le salva.
+- `VERSIONE` è l'impronta dei file salvati: dopo ogni modifica ai file dell'app eseguire
+  `npm run versione` (il test `test/service-worker.test.js` fallisce se ci si dimentica o se un
+  file dell'app manca da `FILE`). Gli utenti ricevono la nuova versione alla riapertura successiva.
+- Le cache hanno il prefisso `bilancio-` e si cancellano solo quelle: l'origine è condivisa.
+- Le icone PNG si rigenerano dagli SVG con `node strumenti/crea-icone.js http://localhost:8123/`.
 
 ## Statistiche
 
@@ -180,6 +221,12 @@ Regole:
   Chiavi: giorno `AAAA-MM-GG`, settimana ISO `AAAA-Www`, mese `AAAA-MM`, anno `AAAA`,
   categoria `categoriaId`. Prima si filtra il periodo, poi si raggruppa.
 - Saldo = entrate − uscite. Tutti i calcoli in centesimi.
+- Le date restano stringhe `AAAA-MM-GG`; per contare i giorni si usa `Date` in UTC, mai l'ora
+  locale, così il fuso orario non sposta le date.
+- Ogni grafico ha accanto la tabella con gli stessi valori (accessibilità).
+- Filtri dell'elenco (fase 7): `filtraMovimenti(movimenti, filtri)` in `stats.js` (tipo, categorie,
+  date, ricerca senza maiuscole né accenti). I filtri restano solo in memoria.
+- Budget: `avanzamentoBudget(movimenti, categorie, mese)` in `stats.js`.
 - `stats.js`, `model.js` e `merge.js` contengono solo funzioni pure (niente DOM, niente
   storage, niente rete), così si possono testare in isolamento.
 
@@ -194,8 +241,11 @@ e assenza di XSS sono la priorità.
 - `index.html` contiene una Content Security Policy in un tag `<meta http-equiv>`, con base
   `default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'`.
   Dalla fase 5 si aggiungono solo le origini Google necessarie: quelle indicate dalla guida
-  "Content Security Policy" di Google Identity Services e `https://www.googleapis.com`
-  in `connect-src`. Niente script inline e niente attributi `onclick`. Se la CSP blocca
+  "Content Security Policy" di Google Identity Services (`script-src` …`/gsi/client`,
+  `style-src` …`/gsi/style`, `frame-src` e `connect-src` `https://accounts.google.com/gsi/`)
+  e `https://www.googleapis.com` in `connect-src`; in `connect-src` anche
+  `https://oauth2.googleapis.com`, che lo script di Google usa per la revoca del token in "Esci"
+  (approvato il 16/12/2026). Niente script inline e niente attributi `onclick`. Se la CSP blocca
   qualcosa, correggere il codice; non allargare la CSP senza chiedere.
 - Nessuna richiesta di rete verso terzi oltre a Google (solo per chi ha fatto l'accesso):
   niente CDN, analytics, font esterni o tracker.
@@ -206,7 +256,9 @@ e assenza di XSS sono la priorità.
 - Nessun segreto o dato reale nella repository.
 - Tutti i siti Pages dell'organizzazione condividono l'origine `project-moneytracking.github.io`
   e quindi lo stesso spazio del browser: non pubblicare altri siti Pages in questa organizzazione.
-- `privacy.html` spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
+- Lo script di Google Identity Services si carica solo quando l'utente sceglie di accedere
+  (o è già collegato), così chi non usa Google non manda nessuna richiesta a Google.
+- `privacy.html` (italiano e inglese) spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
   che noi non li riceviamo, quale permesso Google viene chiesto, come cancellarli
   (Drive → Impostazioni → Gestisci app → elimina i dati nascosti dell'app).
 
@@ -219,6 +271,10 @@ e assenza di XSS sono la priorità.
 - Test delle funzioni pure: `npm test` (oppure `node --test "test/*.test.js"`), nessuna dipendenza.
 - Prova nel browser con i criteri di `SPEC.md`: avviare il server (`python3 -m http.server 8123`)
   e poi `node strumenti/prova-browser.js http://localhost:8123/ screenshot` (serve Chrome).
+  Sincronizzazione (due browser, Google e Drive finti, nessun account vero):
+  `node strumenti/prova-sincronizzazione.js http://localhost:8123/ screenshot`.
+  Offline e installazione (avvia da sé un server sulla porta 8124):
+  `node strumenti/prova-offline.js screenshot`.
 - Prima di ogni sessione: `git pull`.
 - Ogni attività su un branch dedicato (`feat/...`, `fix/...`). Mai commit diretti su `main`,
   salvo richiesta esplicita di Alessandro nella sessione (anche per il codice dell'app).

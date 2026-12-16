@@ -7,10 +7,12 @@ import {
   contaUsi,
   dataLocale,
   erroriCategoria,
+  erroriFile,
   erroriMovimento,
   eUltimaDelTipo,
   VERSIONE_FORMATO,
 } from "./model.js";
+import { recordCambiati, sostituisciOvunque, unisci } from "./merge.js";
 
 const db = new Dexie("bilancio");
 
@@ -20,6 +22,22 @@ db.version(1).stores({
   // Preferenze di questo dispositivo: non vanno nel backup e non si sincronizzano.
   impostazioni: "chiave",
 });
+
+// Versione 2 (fase 7): budget mensile sulle categorie. Stesse tabelle, un campo in più.
+db.version(2)
+  .stores({
+    movimenti: "id, data, tipo, categoriaId, aggiornatoIl",
+    categorie: "id, tipo, aggiornatoIl",
+    impostazioni: "chiave",
+  })
+  .upgrade((tx) =>
+    tx
+      .table("categorie")
+      .toCollection()
+      .modify((c) => {
+        if (!("budgetMensileCent" in c)) c.budgetMensileCent = null;
+      }),
+  );
 
 function adesso() {
   return new Date().toISOString();
@@ -73,7 +91,26 @@ export async function aggiungiMovimento(dati) {
     aggiornatoIl: ora,
     eliminato: false,
   };
-  return salvaMovimentoValidato(m);
+  await salvaMovimentoValidato(m);
+  await richiediPersistenzaUnaVolta();
+  return m;
+}
+
+/** Dopo il primo salvataggio chiede al browser di non cancellare i dati (una volta sola). */
+// Non lancia mai errori: il movimento è già salvato e non deve sembrare fallito.
+async function richiediPersistenzaUnaVolta() {
+  try {
+    if (await leggiImpostazione("persistenzaChiesta")) return;
+    await salvaImpostazione("persistenzaChiesta", true);
+    await richiediPersistenza();
+  } catch (errore) {
+    console.warn("Storage persistente non disponibile", errore);
+  }
+}
+
+/** Vero se il browser ha concesso lo storage persistente. */
+export async function persistenzaAttiva() {
+  return Boolean(await navigator.storage?.persisted?.());
 }
 
 /** Aggiorna i campi modificabili di un movimento esistente. */
@@ -122,16 +159,22 @@ export async function elencaCategorie() {
 export async function creaCategorieIniziali() {
   await db.transaction("rw", db.categorie, async () => {
     if ((await db.categorie.count()) > 0) return;
-    await db.categorie.bulkPut(creaCategoriePredefinite(adesso()));
+    await db.categorie.bulkPut(creaCategoriePredefinite());
   });
 }
 
 /**
- * Crea o aggiorna una categoria. `dati`: { id?, nome?, tipo, colore }.
+ * Crea o aggiorna una categoria. `dati`: { id?, nome?, tipo, colore, budgetMensileCent? }.
  * Per una categoria esistente `nome` è undefined se l'utente non l'ha cambiato:
  * così una predefinita resta tradotta. Il tipo di una categoria esistente non cambia.
+ * `budgetMensileCent` undefined lascia il budget com'è; null lo toglie.
  */
 export async function salvaCategoria(dati) {
+  // Lettura e scrittura nella stessa transazione: due salvataggi non si sovrascrivono.
+  return db.transaction("rw", db.categorie, () => salvaCategoriaOra(dati));
+}
+
+async function salvaCategoriaOra(dati) {
   const ora = adesso();
   const esistente = dati.id ? await db.categorie.get(dati.id) : undefined;
   if (dati.id && !esistente) throw new ErroreDati(["categoria.inesistente"]);
@@ -141,6 +184,10 @@ export async function salvaCategoria(dati) {
         nome: dati.nome === undefined ? esistente.nome : dati.nome.trim(),
         colore: dati.colore,
         rinominata: esistente.rinominata || dati.nome !== undefined,
+        budgetMensileCent:
+          dati.budgetMensileCent === undefined
+            ? esistente.budgetMensileCent
+            : dati.budgetMensileCent,
         aggiornatoIl: ora,
       }
     : {
@@ -149,6 +196,7 @@ export async function salvaCategoria(dati) {
         tipo: dati.tipo,
         colore: dati.colore,
         rinominata: false,
+        budgetMensileCent: dati.budgetMensileCent ?? null,
         creatoIl: ora,
         aggiornatoIl: ora,
         eliminato: false,
@@ -205,14 +253,88 @@ export async function esportaTutto() {
   });
 }
 
-/** Sostituisce tutti i dati. `dati` deve essere già stato validato. */
+/** Sostituisce tutti i dati, dopo averli controllati di nuovo per intero. */
 export async function sostituisciTutto(dati) {
+  const errori = erroriFile(dati, oggi());
+  if (errori.length > 0) throw new ErroreDati(errori.map((e) => e.chiave));
   await db.transaction("rw", db.categorie, db.movimenti, async () => {
     await db.movimenti.clear();
     await db.categorie.clear();
     await db.categorie.bulkPut(dati.categorie);
     await db.movimenti.bulkPut(dati.movimenti);
   });
+}
+
+/**
+ * Unisce ai dati locali quelli arrivati da Drive (già validati; null se su Drive non c'è
+ * ancora nulla) e scrive solo i record cambiati. Tutto in una transazione, così un
+ * salvataggio fatto nel frattempo non va perso. Restituisce i dati uniti.
+ */
+export async function unisciDati(remoto, ora = adesso()) {
+  return db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const locale = await esportaTutto();
+    const unito = unisci(
+      locale,
+      remoto ?? { versione: VERSIONE_FORMATO, categorie: [], movimenti: [] },
+      ora,
+    );
+    const errori = erroriFile(unito, oggi());
+    if (errori.length > 0) throw new ErroreDati(errori.map((e) => e.chiave));
+    await db.categorie.bulkPut(
+      recordCambiati(locale.categorie, unito.categorie),
+    );
+    await db.movimenti.bulkPut(
+      recordCambiati(locale.movimenti, unito.movimenti),
+    );
+    return unito;
+  });
+}
+
+/**
+ * Import con Google collegato: sostituisce i dati locali con quelli del file, eliminando
+ * logicamente tutto il resto (anche ciò che è solo su Drive, passato in `remoto`).
+ * La sincronizzazione successiva porta il risultato su Drive.
+ */
+export async function sostituisciOvunqueDati(dati, remoto, ora = adesso()) {
+  const errori = erroriFile(dati, oggi());
+  if (errori.length > 0) throw new ErroreDati(errori.map((e) => e.chiave));
+  await db.transaction("rw", db.categorie, db.movimenti, async () => {
+    const locale = await esportaTutto();
+    const conosciuti = remoto ? unisci(locale, remoto, ora) : locale;
+    const risultato = sostituisciOvunque(conosciuti, dati, ora);
+    const erroriRisultato = erroriFile(risultato, oggi());
+    if (erroriRisultato.length > 0) {
+      throw new ErroreDati(erroriRisultato.map((e) => e.chiave));
+    }
+    await db.movimenti.clear();
+    await db.categorie.clear();
+    await db.categorie.bulkPut(risultato.categorie);
+    await db.movimenti.bulkPut(risultato.movimenti);
+  });
+}
+
+/** Toglie movimenti e categorie e rimette le categorie predefinite (account diverso). */
+export async function svuotaDati() {
+  await db.transaction("rw", db.categorie, db.movimenti, async () => {
+    await db.movimenti.clear();
+    await db.categorie.clear();
+    await db.categorie.bulkPut(creaCategoriePredefinite());
+  });
+}
+
+/** Cancella tutti i dati dell'app da questo browser, impostazioni comprese. */
+export async function cancellaTutto() {
+  await db.transaction(
+    "rw",
+    db.categorie,
+    db.movimenti,
+    db.impostazioni,
+    async () => {
+      await db.movimenti.clear();
+      await db.categorie.clear();
+      await db.impostazioni.clear();
+    },
+  );
 }
 
 /** Chiede al browser di non cancellare i dati quando lo spazio scarseggia. */

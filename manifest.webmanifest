@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "Bilancio",
+  "short_name": "Bilancio",
+  "description": "Tracker personale di entrate e uscite, gratuito e privato.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#257de0",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "icone/icona.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "icone/icona-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icone/icona-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
