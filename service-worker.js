@@ -5,7 +5,7 @@
 // test/service-worker.test.js controlla che sia aggiornata. Quando cambia, il browser
 // scarica la nuova versione e la usa alla riapertura successiva dell'app (CA-10.3).
 
-const VERSIONE = "30612bdc5056";
+const VERSIONE = "ac7e16a6e26e";
 const PREFISSO = "bilancio-";
 const CACHE = `${PREFISSO}${VERSIONE}`;
 
@@ -76,9 +76,16 @@ self.addEventListener("fetch", (evento) => {
   if (richiesta.method !== "GET") return;
   if (new URL(richiesta.url).origin !== self.location.origin) return;
   evento.respondWith(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.match(richiesta, { ignoreSearch: true }))
-      .then((salvata) => salvata ?? fetch(richiesta)),
+    caches.open(CACHE).then((cache) =>
+      cache
+        .match(richiesta, { ignoreSearch: true })
+        .then((salvata) => salvata ?? fetch(richiesta))
+        // Offline, un indirizzo dell'app che non è tra i file salvati apre comunque l'app.
+        .catch((errore) =>
+          richiesta.mode === "navigate"
+            ? cache.match("./").then((app) => app ?? Promise.reject(errore))
+            : Promise.reject(errore),
+        ),
+    ),
   );
 });

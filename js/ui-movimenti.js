@@ -49,6 +49,7 @@ const stato = {
   // Movimento in modifica (null = nuovo) e tipo scelto nel modulo.
   inModifica: null,
   tipo: "uscita",
+  salvataggioInCorso: false,
   // Filtri dell'elenco (fase 7): solo in memoria, quindi azzerati a ogni apertura (CA-11.3).
   filtri: filtriVuoti(),
   chiaveCategorieFiltro: "",
@@ -156,9 +157,17 @@ function mostraCategorieFiltro() {
   }
 }
 
+/** Ridisegna l'elenco; se la lettura dei dati fallisce lo dice con un avviso. */
+function ridisegna() {
+  mostraMovimenti().catch((errore) => {
+    console.error(errore);
+    mostraAvviso(t("errore.lettura"));
+  });
+}
+
 function cambiaFiltro(modifica) {
   modifica(stato.filtri);
-  mostraMovimenti();
+  ridisegna();
 }
 
 function azzeraFiltri() {
@@ -168,7 +177,7 @@ function azzeraFiltri() {
   $("filtro-tipo").value = "";
   $("filtro-da").value = "";
   $("filtro-a").value = "";
-  mostraMovimenti();
+  ridisegna();
 }
 
 function preparaFiltri() {
@@ -258,7 +267,7 @@ function creaRiga(m) {
 
 function cambiaMese(passi) {
   stato.mese = spostaMese(stato.mese, passi);
-  mostraMovimenti();
+  ridisegna();
 }
 
 // ---------------------------------------------------------------- modulo
@@ -363,11 +372,14 @@ function mostraErrori(errori) {
 
 async function salva(evento) {
   evento.preventDefault();
+  // Un doppio clic su "Salva" non deve creare due movimenti uguali.
+  if (stato.salvataggioInCorso) return;
   const { dati, errori } = leggiModulo();
   if (errori) {
     mostraErrori(errori);
     return;
   }
+  stato.salvataggioInCorso = true;
   try {
     if (stato.inModifica)
       await storage.aggiornaMovimento({ ...dati, id: stato.inModifica.id });
@@ -376,6 +388,8 @@ async function salva(evento) {
     console.error(errore);
     mostraAvviso(t("errore.salvataggio"));
     return;
+  } finally {
+    stato.salvataggioInCorso = false;
   }
   stato.mese = dati.data.slice(0, 7);
   chiudiFinestra($("dialogo-movimento"));
@@ -385,13 +399,25 @@ async function salva(evento) {
 
 async function elimina() {
   const { id } = stato.inModifica;
-  await storage.eliminaMovimento(id);
+  try {
+    await storage.eliminaMovimento(id);
+  } catch (errore) {
+    console.error(errore);
+    mostraAvviso(t("errore.salvataggio"));
+    return;
+  }
   chiudiFinestra($("dialogo-movimento"));
   segnalaCambiamento();
   mostraAvviso(t("avviso.eliminato"), {
     testo: t("avviso.annulla"),
     eseguita: async () => {
-      await storage.ripristinaMovimento(id);
+      try {
+        await storage.ripristinaMovimento(id);
+      } catch (errore) {
+        console.error(errore);
+        mostraAvviso(t("errore.salvataggio"));
+        return;
+      }
       segnalaCambiamento();
     },
   });

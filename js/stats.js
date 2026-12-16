@@ -58,7 +58,9 @@ export function perGiornoDecrescente(movimenti) {
 
 function daIso(data) {
   const [anno, mese, giorno] = data.split("-").map(Number);
-  return new Date(Date.UTC(anno, mese - 1, giorno));
+  const d = new Date(Date.UTC(2000, mese - 1, giorno));
+  d.setUTCFullYear(anno); // Date.UTC trasformerebbe gli anni 0–99 in 1900–1999
+  return d;
 }
 
 function aIso(d) {

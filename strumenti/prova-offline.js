@@ -93,10 +93,18 @@ async function prova(nome, corpo) {
   }
 }
 
-await accendiServer();
-const sessione = await avviaChrome({ porta: 9335 });
+// La pulizia è pronta prima di avviare server e Chrome: se uno dei due non parte,
+// la copia del sito e il server non restano in giro.
+let sessione = null;
+let inChiusura = false;
 async function chiudi(codice) {
-  await sessione.chiudiTutto();
+  if (inChiusura) process.exit(codice);
+  inChiusura = true;
+  try {
+    await sessione?.chiudiTutto();
+  } catch (errore) {
+    console.error(errore);
+  }
   server?.kill();
   rmSync(sito, { recursive: true, force: true });
   process.exit(codice);
@@ -107,6 +115,8 @@ for (const evento of ["uncaughtException", "unhandledRejection"]) {
     await chiudi(1);
   });
 }
+await accendiServer();
+sessione = await avviaChrome({ porta: 9335 });
 await sessione.osserva();
 await sessione.dimensioni(360, 780, true);
 await sessione.vai(indirizzo);
@@ -205,6 +215,20 @@ await prova("senza rete si apre anche la pagina privacy", async () => {
   await sessione.vai(indirizzo);
   return titolo === "Dove finiscono i tuoi dati" || titolo;
 });
+
+await prova(
+  "senza rete un indirizzo dell'app non salvato apre comunque l'app",
+  async () => {
+    let aperta;
+    try {
+      await sessione.vai(`${indirizzo}pagina-inesistente`);
+      aperta = await v(`!!document.querySelector("#schermata-movimenti")`);
+    } finally {
+      await sessione.vai(indirizzo);
+    }
+    return aperta;
+  },
+);
 
 await sessione.dimensioni(360, 780, true);
 writeFileSync(join(cartella, "16-offline.png"), await sessione.screenshot());

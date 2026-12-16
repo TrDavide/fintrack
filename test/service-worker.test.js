@@ -2,8 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { fileDelServiceWorker, impronta } from "../strumenti/impronta-sw.js";
 
+// I percorsi partono dalla cartella del progetto, da dovunque si lancino i test.
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const testo = readFileSync("service-worker.js", "utf8");
 const elencati = fileDelServiceWorker(testo);
 

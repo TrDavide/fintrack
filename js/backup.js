@@ -116,5 +116,11 @@ export async function leggiFile(file) {
       errori: [{ dove: "file", indice: -1, chiave: "file.troppo-grande" }],
     };
   }
-  return { testo: await file.text() };
+  try {
+    return { testo: await file.text() };
+  } catch {
+    return {
+      errori: [{ dove: "file", indice: -1, chiave: "file.illeggibile" }],
+    };
+  }
 }

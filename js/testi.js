@@ -15,6 +15,7 @@ const TESTI = {
     "errore.avvio":
       "Impossibile aprire il database del browser. Se stai usando la navigazione privata, prova con una finestra normale.",
     "errore.salvataggio": "Impossibile salvare. Riprova.",
+    "errore.lettura": "Impossibile leggere i dati. Riprova.",
 
     "nav.principale": "Navigazione principale",
     "nav.movimenti": "Movimenti",
@@ -218,6 +219,7 @@ const TESTI = {
     "file.non-valido": "non è un backup di Bilancio.",
     "file.versione": "è di una versione che questa app non conosce.",
     "file.troppo-grande": "supera i 10 MB.",
+    "file.illeggibile": "non si riesce a leggere.",
     "file.senza-categorie":
       "deve contenere almeno una categoria di entrata e una di uscita.",
     "campi.in-piu": "contiene campi sconosciuti.",
@@ -283,6 +285,10 @@ const TESTI = {
       "Vuoi lasciare i dati su questo dispositivo? I dati sul tuo Google Drive non vengono toccati.",
     "google.lascia": "Lascia",
     "google.cancella-dispositivo": "Cancella da questo dispositivo",
+    "google.non-salvate-titolo": "Dati non ancora su Google Drive",
+    "google.non-salvate-testo":
+      "Non è stato possibile controllare che tutti i dati di questo dispositivo siano su Google Drive (sei offline, l'accesso è scaduto o Google non risponde). Se li cancelli ora, le modifiche non sincronizzate andranno perse.",
+    "google.cancella-comunque": "Cancella comunque",
     "google.uscito": "Sei uscito da Google",
     "google.import-offline":
       "Sei offline: con Google collegato l'import si può fare solo con la connessione.",
@@ -328,6 +334,7 @@ const TESTI = {
     "errore.avvio":
       "Unable to open the browser database. If you are in private browsing, try a normal window.",
     "errore.salvataggio": "Unable to save. Please try again.",
+    "errore.lettura": "Unable to read the data. Please try again.",
 
     "nav.principale": "Main navigation",
     "nav.movimenti": "Transactions",
@@ -529,6 +536,7 @@ const TESTI = {
     "file.non-valido": "is not a Bilancio backup.",
     "file.versione": "comes from a version this app does not know.",
     "file.troppo-grande": "is larger than 10 MB.",
+    "file.illeggibile": "cannot be read.",
     "file.senza-categorie":
       "must contain at least one income and one expense category.",
     "campi.in-piu": "contains unknown fields.",
@@ -592,6 +600,10 @@ const TESTI = {
       "Do you want to keep the data on this device? The data on your Google Drive is not touched.",
     "google.lascia": "Keep",
     "google.cancella-dispositivo": "Delete from this device",
+    "google.non-salvate-titolo": "Data not yet on Google Drive",
+    "google.non-salvate-testo":
+      "It was not possible to check that all the data on this device is on Google Drive (you are offline, the sign-in has expired or Google is not responding). If you delete it now, unsynced changes will be lost.",
+    "google.cancella-comunque": "Delete anyway",
     "google.uscito": "You signed out of Google",
     "google.import-offline":
       "You are offline: while connected to Google, importing needs a connection.",

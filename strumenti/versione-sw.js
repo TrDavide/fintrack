@@ -7,8 +7,10 @@ import { impronta } from "./impronta-sw.js";
 const percorso = "service-worker.js";
 const testo = readFileSync(percorso, "utf8");
 const nuova = impronta(testo);
-writeFileSync(
-  percorso,
-  testo.replace(/const VERSIONE = "[^"]*";/, `const VERSIONE = "${nuova}";`),
-);
+const MODELLO = /const VERSIONE = "[^"]*";/;
+if (!MODELLO.test(testo)) {
+  console.error(`In ${percorso} manca la riga: const VERSIONE = "...";`);
+  process.exit(1);
+}
+writeFileSync(percorso, testo.replace(MODELLO, `const VERSIONE = "${nuova}";`));
 console.log(`VERSIONE = ${nuova}`);
