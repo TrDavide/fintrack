@@ -65,6 +65,14 @@ function mostraErroreAvvio(errore) {
   box.hidden = false;
 }
 
+/** App installabile e offline (fase 6): il service worker salva i file dell'app. */
+function registraServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker
+    .register("service-worker.js")
+    .catch((errore) => console.warn("Service worker non registrato", errore));
+}
+
 async function avvia() {
   try {
     await storage.apri();
@@ -91,6 +99,7 @@ async function avvia() {
   });
   await preparaSincronizzazione();
   await seguiIndirizzo();
+  registraServiceWorker();
 }
 
 avvia();
