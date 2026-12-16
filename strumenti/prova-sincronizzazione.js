@@ -214,6 +214,9 @@ async function prova(nome, corpo) {
 async function apri(porta) {
   const sessione = await avviaChrome({ porta });
   await sessione.osserva();
+  // Qui si prova la sincronizzazione: il service worker (fase 6) servirebbe dalla sua cache
+  // il config.js vero al posto di quello di prova, quindi lo si scavalca.
+  await sessione.invia("Network.setBypassServiceWorker", { bypass: true });
   await sessione.intercetta(
     [
       "https://accounts.google.com/*",
