@@ -206,15 +206,35 @@ function avvisaDiToccare() {
  */
 async function sincronizzaConClic() {
   try {
-    if (!auth.tokenValido()) {
-      if (!auth.scriptPronto()) await auth.caricaScript();
-      await auth.richiediToken();
-    }
+    if (!(await preparaToken(sincronizzaConClic))) return;
   } catch (errore) {
     mostraErrore(errore);
     return;
   }
   await sincronizza();
+}
+
+/**
+ * Durante un clic, chiede il token se manca. Se lo script di Google non era ancora
+ * caricato, l'attesa può far perdere al browser il legame con il clic (Safari blocca
+ * allora la finestra di Google): in quel caso si chiede un altro tocco con un avviso,
+ * che con `riprova` ha il pulsante "Continua". Restituisce true se il token c'è.
+ */
+async function preparaToken(riprova = null) {
+  if (auth.tokenValido()) return true;
+  if (!auth.scriptPronto()) {
+    await auth.caricaScript();
+    if (!navigator.userActivation?.isActive) {
+      mostraAvviso(
+        t(riprova ? "google.avviso-continua" : "google.avviso-riprova"),
+        riprova && { testo: t("google.continua"), eseguita: riprova },
+        DURATA_AVVISO_APERTURA_MS,
+      );
+      return false;
+    }
+  }
+  await auth.richiediToken();
+  return true;
 }
 
 /**
@@ -225,10 +245,7 @@ async function sincronizzaConClic() {
 export async function importaOvunque(dati) {
   try {
     // Il clic su "Sostituisci ovunque" è appena avvenuto: se serve, si chiede il token ora.
-    if (!auth.tokenValido()) {
-      if (!auth.scriptPronto()) await auth.caricaScript();
-      await auth.richiediToken();
-    }
+    if (!(await preparaToken())) return false;
   } catch (errore) {
     mostraErrore(errore);
     return false;
@@ -254,7 +271,15 @@ export async function importaOvunque(dati) {
     }
     const drive = await sync.leggiDrive();
     await storage.sostituisciOvunqueDati(dati, drive.dati);
-    await sync.unisciECarica(drive);
+    try {
+      await sync.unisciECarica(drive);
+    } catch (errore) {
+      // I dati di questo dispositivo sono già stati sostituiti: l'import è fatto e
+      // Drive si aggiorna alla prossima sincronizzazione (che si programma subito).
+      mostraErrore(errore);
+      daRipetere = true;
+      return true;
+    }
     const adesso = new Date().toISOString();
     await storage.salvaImpostazione("ultimaSincronizzazione", adesso);
     email = account.email;
@@ -325,6 +350,8 @@ async function pronteDaCancellare() {
       console.warn(errore);
     } finally {
       inCorso = false;
+      mostraSincronizzazione();
+      if (!salvate) ripetiSeRichiesta(); // se poi non si cancella, la sincronizzazione chiesta parte
     }
   }
   if (salvate) return true;

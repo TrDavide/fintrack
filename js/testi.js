@@ -270,6 +270,9 @@ const TESTI = {
     "google.errore.permesso":
       "Senza il permesso per la cartella dell'app la sincronizzazione non può funzionare.",
     "google.avviso-apertura": "Tocca per sincronizzare con Google Drive",
+    "google.avviso-continua": "Google è pronto: tocca per continuare",
+    "google.avviso-riprova": "Google è pronto: ripeti l'operazione",
+    "google.continua": "Continua",
     "google.sincronizzato": "Dati sincronizzati",
     "google.riepilogo-titolo": "Unire i dati?",
     "google.riepilogo-testo":
@@ -585,6 +588,9 @@ const TESTI = {
     "google.errore.permesso":
       "Sync cannot work without permission for the app's folder.",
     "google.avviso-apertura": "Tap to sync with Google Drive",
+    "google.avviso-continua": "Google is ready: tap to continue",
+    "google.avviso-riprova": "Google is ready: please try again",
+    "google.continua": "Continue",
     "google.sincronizzato": "Data synced",
     "google.riepilogo-titolo": "Merge your data?",
     "google.riepilogo-testo":

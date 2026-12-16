@@ -166,6 +166,16 @@ test("fondendo categorie doppie il budget di quella eliminata passa a quella che
   assert.equal(perId(altro.categorie, "v").budgetMensileCent, 5000);
   // Unendo di nuovo il risultato non cambia.
   assert.ok(stessiDati(unisci(dati([], [nuova]), unito, ADESSO), unito));
+  // Fra due categorie fuse con budget vince la modificata più di recente, anche se
+  // i timestamp sono scritti in modo diverso (con e senza millesimi).
+  const terza = categoria("t", "PALESTRA", {
+    creatoIl: "2026-12-06T10:00:00.000Z",
+    aggiornatoIl: "2026-12-06T10:00:00Z",
+    budgetMensileCent: 7000,
+  });
+  const recente = { ...nuova, aggiornatoIl: "2026-12-06T10:00:00.500Z" };
+  const tre = unisci(dati([], [vecchia, recente]), dati([], [terza]), ADESSO);
+  assert.equal(perId(tre.categorie, "v").budgetMensileCent, 3000);
 });
 
 test("categorie con lo stesso nome ma tipo diverso, o già eliminate, non si fondono", () => {

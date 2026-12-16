@@ -435,7 +435,8 @@ await prova(
   async () => {
     const r = await statistiche(`
     __.clic('[data-periodo="mese"]'); await __.pausa(200);
-    for (let i = 0; i < 120 && !__.testo("#periodo-titolo").startsWith("dicembre 2026"); i++) { __.clic("#periodo-precedente"); await __.pausa(150); }
+    const versoMese = new Date() < new Date(2026, 11, 1) ? "#periodo-successivo" : "#periodo-precedente";
+    for (let i = 0; i < 120 && !__.testo("#periodo-titolo").startsWith("dicembre 2026"); i++) { __.clic(versoMese); await __.pausa(150); }
     __.clic('[data-vista="uscita"]');`);
     const svago = r.righe.find((x) => x[0] === "Svago");
     const ok =
@@ -507,7 +508,8 @@ await prova("periodo Giorno: niente grafico dell'andamento", async () => {
   const r = await statistiche(`
     __.clic('[data-periodo="giorno"]'); await __.pausa(200);
     // 1° dicembre 2026: affitto nei dati di esempio
-    for (let i = 0; i < 400 && __.testo("#periodo-titolo") !== "01/12/2026"; i++) { __.clic("#periodo-precedente"); await __.pausa(100); }`);
+    const versoGiorno = new Date() < new Date(2026, 11, 1) ? "#periodo-successivo" : "#periodo-precedente";
+    for (let i = 0; i < 400 && __.testo("#periodo-titolo") !== "01/12/2026"; i++) { __.clic(versoGiorno); await __.pausa(100); }`);
   return r.andamento === null &&
     r.ripartizione === 1 &&
     r.righe[0][0] === "Casa e affitto"
