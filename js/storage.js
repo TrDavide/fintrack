@@ -134,7 +134,7 @@ export async function elencaCategorie() {
 export async function creaCategorieIniziali() {
   await db.transaction("rw", db.categorie, async () => {
     if ((await db.categorie.count()) > 0) return;
-    await db.categorie.bulkPut(creaCategoriePredefinite(adesso()));
+    await db.categorie.bulkPut(creaCategoriePredefinite());
   });
 }
 

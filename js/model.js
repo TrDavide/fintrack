@@ -68,8 +68,14 @@ export function ePredefinita(id) {
   return ID_PREDEFINITI.has(id);
 }
 
-/** Crea i record delle categorie predefinite con i timestamp indicati. */
-export function creaCategoriePredefinite(adesso) {
+/**
+ * Istante fisso delle categorie predefinite appena create: così sono identiche su ogni
+ * dispositivo e qualsiasi modifica dell'utente (più recente) vince nell'unione con Drive.
+ */
+export const ISTANTE_PREDEFINITE = "2000-01-01T00:00:00.000Z";
+
+/** Crea i record delle categorie predefinite (di norma con l'istante fisso). */
+export function creaCategoriePredefinite(adesso = ISTANTE_PREDEFINITE) {
   return CATEGORIE_PREDEFINITE.map((c) => ({
     ...c,
     rinominata: false,
