@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Bilancio · Privacy</title>
+    <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/pico.min.css" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <main class="container privacy">
+      <p>
+        <a href="./">← Torna a Bilancio</a> ·
+        <a href="#english" lang="en">English</a>
+      </p>
+
+      <article id="italiano">
+        <h1>Dove finiscono i tuoi dati</h1>
+        <p>
+          Bilancio è un sito senza server: noi che lo abbiamo scritto
+          <strong>non riceviamo, non vediamo e non conserviamo</strong> i tuoi
+          dati. Non ci sono account nostri, pubblicità, cookie di tracciamento o
+          statistiche di utilizzo.
+        </p>
+
+        <h2>Nel tuo browser</h2>
+        <p>
+          Entrate, uscite e categorie sono salvate solo nel browser che stai
+          usando (IndexedDB), su questo dispositivo. Lì restano anche alcune
+          preferenze: la lingua, la data dell'ultimo backup e poco altro. Un
+          altro browser o un altro dispositivo non li vedono.
+        </p>
+        <p>
+          Se cancelli i dati del sito dal browser, o il browser li cancella per
+          liberare spazio, i dati vanno persi: per questo l'app ti propone di
+          esportare un backup (un file che resta a te) e chiede al browser di
+          proteggerli.
+        </p>
+
+        <h2>Nel tuo Google Drive, solo se accedi con Google</h2>
+        <p>
+          L'accesso con Google è facoltativo e serve a ritrovare gli stessi dati
+          su più dispositivi. Se lo usi, i dati vengono salvati in un file nel
+          <strong>tuo</strong> Google Drive, nella cartella nascosta riservata a
+          questa app. L'app chiede a Google un solo permesso,
+          <code>drive.appdata</code>: può leggere e scrivere solo quella
+          cartella, non vede gli altri file del tuo Drive. Il permesso di
+          accesso resta nella memoria della pagina e non viene salvato.
+        </p>
+        <p>
+          Lo script di accesso di Google viene caricato solo quando scegli di
+          accedere. Su Drive i dati sono al sicuro da noi e dagli altri utenti,
+          ma non sono cifrati con una tua password: Google può leggerli come gli
+          altri file del tuo Drive.
+        </p>
+
+        <h2>Come cancellare i dati</h2>
+        <ul>
+          <li>
+            <strong>Dal browser:</strong> nelle impostazioni del browser, nella
+            sezione dei dati dei siti (ad esempio in Chrome: Impostazioni →
+            Privacy e sicurezza → Cookie e altri dati dei siti → Visualizza
+            tutti i dati dei siti), cerca questo sito ed elimina i suoi dati.
+          </li>
+          <li>
+            <strong>Da Google Drive:</strong> apri Google Drive sul computer,
+            vai su Impostazioni (l'ingranaggio) → Gestisci app, trova Bilancio,
+            apri Opzioni e scegli «Elimina dati app nascosti». Da lì puoi anche
+            scollegare l'app dal tuo account.
+          </li>
+        </ul>
+      </article>
+
+      <article id="english" lang="en">
+        <h1>Where your data goes</h1>
+        <p>
+          Bilancio is a site without a server: we who wrote it
+          <strong>never receive, see or store</strong> your data. There are no
+          accounts of ours, no ads, no tracking cookies and no usage statistics.
+        </p>
+
+        <h2>In your browser</h2>
+        <p>
+          Income, expenses and categories are saved only in the browser you are
+          using (IndexedDB), on this device, together with a few preferences
+          such as the language and the date of the last backup. Other browsers
+          and devices cannot see them.
+        </p>
+        <p>
+          If you clear the site's data, or the browser deletes it to free up
+          space, the data is lost: that is why the app suggests exporting a
+          backup (a file that stays with you) and asks the browser to protect
+          the data.
+        </p>
+
+        <h2>In your Google Drive, only if you sign in with Google</h2>
+        <p>
+          Signing in with Google is optional and lets you see the same data on
+          several devices. If you use it, the data is saved in a file in
+          <strong>your</strong> Google Drive, in the hidden folder reserved for
+          this app. The app asks Google for one permission only,
+          <code>drive.appdata</code>: it can read and write that folder only and
+          cannot see your other files. The access permission stays in the page's
+          memory and is never saved.
+        </p>
+        <p>
+          Google's sign-in script is loaded only when you choose to sign in. On
+          Drive the data is safe from us and from other users, but it is not
+          encrypted with a password of yours: Google can read it like any other
+          file in your Drive.
+        </p>
+
+        <h2>How to delete the data</h2>
+        <ul>
+          <li>
+            <strong>From the browser:</strong> in the browser settings, in the
+            site data section (for example in Chrome: Settings → Privacy and
+            security → Third-party cookies / Site data → See all site data),
+            find this site and delete its data.
+          </li>
+          <li>
+            <strong>From Google Drive:</strong> open Google Drive on a computer,
+            go to Settings (the gear) → Manage apps, find Bilancio, open Options
+            and choose “Delete hidden app data”. From there you can also
+            disconnect the app from your account.
+          </li>
+        </ul>
+        <p><a href="./">← Back to Bilancio</a></p>
+      </article>
+    </main>
+  </body>
+</html>
