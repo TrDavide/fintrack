@@ -42,7 +42,14 @@ I dettagli funzionali sono nella specifica (`SPEC.md`), quando esiste.
 - HTML + CSS + JavaScript vanilla con moduli ES (`<script type="module">`).
   Nessun framework, nessun build step.
 - IndexedDB tramite Dexie.js v4 per i dati nel browser.
-- Pico CSS v2 per lo stile; `css/style.css` solo per le aggiunte.
+- Stile tutto in `css/style.css`, senza librerie CSS (Pico CSS tolto il 17/12/2026 con il nuovo
+  design). Tema "Giorno" chiaro e "Notte" scuro automatico (`prefers-color-scheme`), colori del logo:
+  blu notte `#0f1b36`, gradiente `#19e38f` → `#2f7bf5`. Colori e misure sono variabili CSS in `:root`;
+  `charts.js` legge `--colore-*`.
+- Carattere Inter (variabile, sottoinsieme latin) copiato in `vendor/inter/`, licenza SIL OFL 1.1.
+- Logo: `icone/icona.svg` (angoli arrotondati), `icona-maskable.svg` (Android), `icona-piena.svg`
+  (iPhone, quadrato pieno), ridisegnati in SVG dal logo di Alessandro; i PNG si rigenerano con
+  `strumenti/crea-icone.js`.
 - Chart.js v4 per i grafici, nella versione `chart.umd.min.js` caricata come script classico
   (`<script src defer>`): la versione a moduli importa `@kurkle/color` per nome e senza build
   non si carica. Solo `charts.js` usa `window.Chart`.
@@ -81,6 +88,7 @@ fintrack/
 │   ├── sync.js        # sincronizzazione con Google Drive (appDataFolder)
 │   ├── merge.js       # unione dei dati tra dispositivi (funzioni pure)
 │   ├── privacy.js     # privacy.html: mostra solo la lingua scelta (?lingua=it|en)
+│   ├── icone.js       # icone delle categorie predefinite (solo interfaccia)
 │   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
 │   ├── ui-categorie.js    # schermata Categorie

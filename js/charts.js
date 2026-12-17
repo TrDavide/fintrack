@@ -23,6 +23,12 @@ function colori() {
   };
 }
 
+/** Stesso carattere dell'app (Inter, in vendor/), letto dal CSS. */
+function impostaCarattere() {
+  const famiglia = getComputedStyle(document.body).fontFamily;
+  if (famiglia) Chart().defaults.font.family = famiglia;
+}
+
 function distruggi(canvas) {
   grafici.get(canvas)?.destroy();
   grafici.delete(canvas);
@@ -80,6 +86,7 @@ function asseEtichette(c) {
  */
 export function disegnaAndamento(canvas, serie, vista, nomi) {
   distruggi(canvas);
+  impostaCarattere();
   const c = colori();
   const euro = (cent) => cent / 100;
   const barre = (tipo, chiave) => ({
@@ -123,6 +130,7 @@ export function disegnaAndamento(canvas, serie, vista, nomi) {
 /** Ripartizione per categoria: barre orizzontali. `righe`: [{ nome, colore, totaleCent }]. */
 export function disegnaRipartizione(canvas, righe) {
   distruggi(canvas);
+  impostaCarattere();
   const c = colori();
   const opzioni = opzioniComuni(c);
   opzioni.indexAxis = "y";

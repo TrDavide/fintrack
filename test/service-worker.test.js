@@ -1,7 +1,8 @@
 // Il service worker deve salvare tutti i file dell'app e avere la VERSIONE aggiornata.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileDelServiceWorker, impronta } from "../strumenti/impronta-sw.js";
 
@@ -18,9 +19,9 @@ test("ogni file elencato nel service worker esiste", () => {
 
 test("tutti i file dell'app sono nell'elenco del service worker", () => {
   const cartella = (nome, filtro = () => true) =>
-    readdirSync(nome)
-      .filter(filtro)
-      .map((f) => `${nome}/${f}`);
+    readdirSync(nome, { recursive: true })
+      .map((f) => `${nome}/${f.split(sep).join("/")}`)
+      .filter((f) => statSync(f).isFile() && filtro(f));
   const necessari = [
     "index.html",
     "privacy.html",
@@ -28,7 +29,7 @@ test("tutti i file dell'app sono nell'elenco del service worker", () => {
     ...cartella("js"),
     ...cartella("css"),
     ...cartella("icone"),
-    ...cartella("vendor", (f) => !f.endsWith(".md")),
+    ...cartella("vendor", (f) => !/\.(md|txt)$/.test(f)),
   ];
   const mancanti = necessari.filter((f) => !elencati.includes(f));
   assert.deepEqual(mancanti, [], "aggiungili a FILE in service-worker.js");
