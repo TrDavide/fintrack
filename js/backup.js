@@ -4,13 +4,13 @@
 import { DIMENSIONE_MASSIMA_FILE, convertiFile, erroriFile } from "./model.js";
 import { formattaData, linguaCorrente, nomeCategoria, t } from "./testi.js";
 
-/** Nome del file di backup, es. "bilancio-backup-2026-12-16.json". */
+/** Nome del file di backup, es. "fintrack-backup-2026-12-16.json". */
 export function nomeFileBackup(oggi) {
-  return `bilancio-backup-${oggi}.json`;
+  return `fintrack-backup-${oggi}.json`;
 }
 
 export function nomeFileCsv(oggi) {
-  return `bilancio-movimenti-${oggi}.csv`;
+  return `fintrack-movimenti-${oggi}.csv`;
 }
 
 /** Contenuto del file di backup: lo stesso formato di Drive, compresi i record eliminati. */

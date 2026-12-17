@@ -25,7 +25,7 @@ const indirizzo = `http://localhost:${PORTA}/`;
 
 // ---------------------------------------------------------------- sito di prova
 
-const sito = mkdtempSync(join(tmpdir(), "bilancio-sito-"));
+const sito = mkdtempSync(join(tmpdir(), "fintrack-sito-"));
 for (const voce of [
   "index.html",
   "privacy.html",

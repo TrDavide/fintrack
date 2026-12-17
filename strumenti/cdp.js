@@ -14,7 +14,7 @@ export async function avviaChrome({
   eseguibile = "google-chrome",
   porta = 9333,
 } = {}) {
-  const profilo = mkdtempSync(join(tmpdir(), "bilancio-chrome-"));
+  const profilo = mkdtempSync(join(tmpdir(), "fintrack-chrome-"));
   const processo = spawn(
     eseguibile,
     [

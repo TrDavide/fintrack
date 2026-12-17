@@ -1,4 +1,4 @@
-# Bilancio
+# FinTrack
 
 Tracker personale di entrate e uscite: un sito statico, gratuito, senza server. I dati restano
 nel browser di chi lo usa (IndexedDB) e, se l'utente accede con Google, nel suo Google Drive.

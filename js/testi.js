@@ -10,7 +10,7 @@ const LOCALE = { it: "it-IT", en: "en-GB" };
 
 const TESTI = {
   it: {
-    "app.titolo": "Bilancio",
+    "app.titolo": "FinTrack",
     "app.chiudi": "Chiudi",
     "errore.avvio":
       "Impossibile aprire il database del browser. Se stai usando la navigazione privata, prova con una finestra normale.",
@@ -23,7 +23,7 @@ const TESTI = {
     "nav.categorie": "Categorie",
     "nav.impostazioni": "Impostazioni",
 
-    "benvenuto.titolo": "Benvenuto in Bilancio",
+    "benvenuto.titolo": "Benvenuto in FinTrack",
     "benvenuto.testo":
       "Registra entrate e uscite, organizzale per categoria e guarda dove vanno i tuoi soldi.",
     "benvenuto.privacy":
@@ -216,7 +216,7 @@ const TESTI = {
     "import.dove.categoria": "Categoria n. {n}",
     "import.dove.movimento": "Movimento n. {n}",
     "file.non-json": "non è un file JSON valido.",
-    "file.non-valido": "non è un backup di Bilancio.",
+    "file.non-valido": "non è un backup di FinTrack.",
     "file.versione": "è di una versione che questa app non conosce.",
     "file.troppo-grande": "supera i 10 MB.",
     "file.illeggibile": "non si riesce a leggere.",
@@ -332,7 +332,7 @@ const TESTI = {
   },
 
   en: {
-    "app.titolo": "Bilancio",
+    "app.titolo": "FinTrack",
     "app.chiudi": "Close",
     "errore.avvio":
       "Unable to open the browser database. If you are in private browsing, try a normal window.",
@@ -345,7 +345,7 @@ const TESTI = {
     "nav.categorie": "Categories",
     "nav.impostazioni": "Settings",
 
-    "benvenuto.titolo": "Welcome to Bilancio",
+    "benvenuto.titolo": "Welcome to FinTrack",
     "benvenuto.testo":
       "Record income and expenses, organise them by category and see where your money goes.",
     "benvenuto.privacy": "Your data stays in this browser: we never see it.",
@@ -536,7 +536,7 @@ const TESTI = {
     "import.dove.categoria": "Category no. {n}",
     "import.dove.movimento": "Transaction no. {n}",
     "file.non-json": "is not a valid JSON file.",
-    "file.non-valido": "is not a Bilancio backup.",
+    "file.non-valido": "is not a FinTrack backup.",
     "file.versione": "comes from a version this app does not know.",
     "file.troppo-grande": "is larger than 10 MB.",
     "file.illeggibile": "cannot be read.",

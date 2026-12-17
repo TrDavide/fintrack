@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Bilancio",
-  "short_name": "Bilancio",
+  "name": "FinTrack",
+  "short_name": "FinTrack",
   "description": "Tracker personale di entrate e uscite, gratuito e privato.",
   "lang": "it",
   "start_url": "./",
