@@ -882,13 +882,16 @@ await prova(
 );
 
 await prova(
-  "nessun rinnovo automatico su «Esci» o con una finestra di dialogo aperta",
+  "nessun rinnovo automatico su «Esci», sul link alla privacy o con una finestra di dialogo aperta",
   async () => {
     const r = await pc.v(`(async () => {
     const auth = await import("/js/auth.js");
     const prima = window.__gis.richieste;
     auth.dimenticaToken();
     location.hash = "#impostazioni"; await __.pausa(200);
+    // Il link alla privacy apre una nuova scheda: qui la si blocca, conta solo che Google non si apra.
+    __.el("#link-privacy").addEventListener("click", (e) => e.preventDefault(), { once: true });
+    __.clic("#link-privacy"); await __.pausa(300);
     __.clic("#google-esci");
     await __.attendi(__.finestra);
     __.el("#conferma-testo").click(); await __.pausa(300);

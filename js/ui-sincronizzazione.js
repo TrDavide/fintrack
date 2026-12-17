@@ -260,7 +260,11 @@ function rinnovaAlTocco(evento) {
   if (!auth.daRinnovare() || auth.richiestaInCorso() || inCorso) return;
   if (navigator.userActivation && !navigator.userActivation.isActive) return;
   if (document.querySelector("dialog[open]")) return;
-  if (evento.target instanceof Element && evento.target.closest("#google-esci"))
+  // "Esci" e i link alla privacy (che aprono una nuova scheda) non aprono Google.
+  if (
+    evento.target instanceof Element &&
+    evento.target.closest("#google-esci, .link-privacy")
+  )
     return;
   const scaduto = !auth.tokenValido();
   rinnovo = auth

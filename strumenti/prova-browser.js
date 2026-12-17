@@ -988,6 +988,9 @@ await prova(
       `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
     );
     const href = await v(`__.el("#link-privacy").href`);
+    const scheda = await v(
+      `__.el("#link-privacy").target + " " + __.el("#link-privacy").rel`,
+    );
     let r;
     try {
       await sessione.vai(href);
@@ -1003,9 +1006,11 @@ await prova(
     larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
   })`);
       await foto("14-privacy", true);
+      const cronologia = await v(`history.length`);
       await v(`(__.el("#cambia-lingua").click(), true)`);
       await attesa(800);
       r.inglese = await v(`({
+    cronologia: history.length === ${cronologia},
     indirizzo: location.search,
     en: document.querySelector("#english h1").textContent,
     soloInglese: __.visibile("#english h1") && !__.visibile("#italiano h1"),
@@ -1014,27 +1019,32 @@ await prova(
     altra: __.testo("#cambia-lingua"),
   })`);
       await foto("14b-privacy-inglese", true);
+      await sessione.vai(new URL("privacy.html?lingua=it", indirizzo).href);
+      r.diretta = await v(`__.testo("#torna")`);
     } finally {
       await sessione.vai(indirizzo); // le prove dopo continuano nell'app anche se questa fallisce
     }
     const ok =
-      href.endsWith("privacy.html?lingua=it") &&
+      href.endsWith("privacy.html?lingua=it&da=app") &&
+      scheda === "_blank noopener" &&
       r.titolo === "FinTrack · Privacy" &&
       r.it === "Dove finiscono i tuoi dati" &&
       r.soloItaliano &&
       r.lang === "it" &&
-      r.torna === "← Torna a FinTrack" &&
+      r.torna === "← Chiudi" &&
       r.altra === "English" &&
       r.appdata &&
       r.cancella &&
       r.larghezzaOk &&
-      r.inglese.indirizzo === "?lingua=en" &&
+      r.inglese.cronologia &&
+      r.inglese.indirizzo === "?lingua=en&da=app" &&
       r.inglese.en === "Where your data goes" &&
       r.inglese.soloInglese &&
       r.inglese.lang === "en" &&
-      r.inglese.torna === "← Back to FinTrack" &&
-      r.inglese.altra === "Italiano";
-    return ok ? true : { href, ...r };
+      r.inglese.torna === "← Close" &&
+      r.inglese.altra === "Italiano" &&
+      r.diretta === "← Torna a FinTrack";
+    return ok ? true : { href, scheda, ...r };
   },
 );
 
@@ -1062,7 +1072,7 @@ await prova(
     location.hash = "#impostazioni"; await __.pausa(300);
     const privacy = __.el("#link-privacy").getAttribute("href");
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
-      && privacy === "privacy.html?lingua=en"
+      && privacy === "privacy.html?lingua=en&da=app"
       && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === atteso;
   })()`);
   },
