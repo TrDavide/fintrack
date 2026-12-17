@@ -16,6 +16,9 @@ function applicaLingua() {
   document.documentElement.lang = linguaCorrente();
   document.title = t("app.titolo");
   applicaTesti(document);
+  // La pagina privacy mostra solo la lingua scelta qui.
+  for (const link of document.querySelectorAll(".link-privacy"))
+    link.href = `privacy.html?lingua=${linguaCorrente()}`;
   for (const select of document.querySelectorAll(".scelta-lingua"))
     riempiLingue(select);
 }

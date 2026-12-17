@@ -9,7 +9,7 @@
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
-    <title>Bilancio</title>
+    <title>FinTrack</title>
     <meta name="theme-color" content="#257de0" />
     <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icone/apple-touch-icon.png" />
@@ -76,7 +76,13 @@
           <h1 data-testo="benvenuto.titolo"></h1>
           <p data-testo="benvenuto.testo"></p>
           <p><strong data-testo="benvenuto.privacy"></strong></p>
-          <p><a href="privacy.html" data-testo="benvenuto.link-privacy"></a></p>
+          <p>
+            <a
+              href="privacy.html"
+              class="link-privacy"
+              data-testo="benvenuto.link-privacy"
+            ></a>
+          </p>
           <label>
             <span data-testo="lingua.etichetta"></span>
             <select id="benvenuto-lingua" class="scelta-lingua"></select>
@@ -458,6 +464,7 @@
           <a
             href="privacy.html"
             id="link-privacy"
+            class="link-privacy"
             data-testo="privacy.link"
           ></a>
         </article>
