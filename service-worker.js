@@ -5,7 +5,7 @@
 // test/service-worker.test.js controlla che sia aggiornata. Quando cambia, il browser
 // scarica la nuova versione e la usa alla riapertura successiva dell'app (CA-10.3).
 
-const VERSIONE = "dbf21bb537c9";
+const VERSIONE = "3a5773362970";
 const PREFISSO = "bilancio-";
 const CACHE = `${PREFISSO}${VERSIONE}`;
 
@@ -18,6 +18,8 @@ const FILE = [
   "icone/icona.svg",
   "icone/icona-maskable.svg",
   "icone/icona-piena.svg",
+  "icone/favicon.svg",
+  "icone/favicon-32.png",
   "icone/icona-192.png",
   "icone/icona-512.png",
   "icone/icona-maskable-192.png",

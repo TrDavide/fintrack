@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="sfondo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1C2C4F"/><stop offset="1" stop-color="#0C142C"/></linearGradient>
+<linearGradient id="verde" x1="140" y1="330" x2="404" y2="110" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1FA896"/><stop offset=".5" stop-color="#14D98B"/><stop offset="1" stop-color="#0BF58A"/></linearGradient>
+<linearGradient id="blu" x1="140" y1="416" x2="346" y2="234" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1676FF"/><stop offset=".35" stop-color="#4B4BD2"/><stop offset="1" stop-color="#3D8BF2"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#sfondo)"/>
+<g fill="none" stroke-width="22" stroke-linejoin="round" stroke-linecap="butt">
+<path d="M 140 330 V 190 C 140 140 172 109 222 109 H 404 C 396 146 366 169 322 169 H 247 C 226 169 212 184 212 206 L 192 300 V 370 C 192 398 178 416 151 416" stroke="url(#verde)"/>
+<path d="M 140 416 V 322 C 140 268 176 234 226 234 H 346 C 338 270 312 297 274 297 H 218 C 168 297 140 326 140 372 V 416" stroke="url(#blu)"/>
+</g>
+</svg>

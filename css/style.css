@@ -38,14 +38,14 @@
   --colore-testo-tenue: var(--testo-tenue);
   --colore-bordo: var(--bordo);
   --colore-entrata: #047857;
-  --colore-uscita: #c2410c;
+  --colore-uscita: #dc2626;
 
   /* Riquadro del saldo: sempre scuro. */
   --saldo-sfondo: #0f1b36;
   --saldo-testo: #ffffff;
   --saldo-tenue: #aeb8cf;
   --saldo-entrata: #34d399;
-  --saldo-uscita: #fb923c;
+  --saldo-uscita: #f87171;
 
   --raggio: 14px;
   --raggio-card: 22px;
@@ -71,7 +71,7 @@
     --pericolo-testo: #fda29b;
     --pericolo-sfondo: rgb(249 112 102 / 0.14);
     --colore-entrata: #34d399;
-    --colore-uscita: #fb923c;
+    --colore-uscita: #f87171;
     --saldo-sfondo: #121a30;
   }
 }
@@ -810,7 +810,7 @@ main.container {
 }
 
 .riepilogo-icona.uscita {
-  background: rgb(251 146 60 / 0.16);
+  background: rgb(248 113 113 / 0.16);
 }
 
 /* ---------------------------------------------------------------- filtri */
