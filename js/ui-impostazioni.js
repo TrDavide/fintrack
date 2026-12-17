@@ -16,9 +16,11 @@ function applicaLingua() {
   document.documentElement.lang = linguaCorrente();
   document.title = t("app.titolo");
   applicaTesti(document);
-  // La pagina privacy mostra solo la lingua scelta qui.
+  // La pagina privacy mostra solo la lingua scelta qui. Si apre in una nuova scheda
+  // (target="_blank" in index.html): l'app resta aperta e collegata a Google, perché
+  // il permesso di Google vive solo in memoria e si perderebbe uscendo dalla pagina.
   for (const link of document.querySelectorAll(".link-privacy"))
-    link.href = `privacy.html?lingua=${linguaCorrente()}`;
+    link.href = `privacy.html?lingua=${linguaCorrente()}&da=app`;
   for (const select of document.querySelectorAll(".scelta-lingua"))
     riempiLingue(select);
 }

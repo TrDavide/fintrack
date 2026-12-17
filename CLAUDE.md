@@ -87,7 +87,7 @@ fintrack/
 │   ├── auth.js        # accesso con Google, token in memoria
 │   ├── sync.js        # sincronizzazione con Google Drive (appDataFolder)
 │   ├── merge.js       # unione dei dati tra dispositivi (funzioni pure)
-│   ├── privacy.js     # privacy.html: mostra solo la lingua scelta (?lingua=it|en)
+│   ├── privacy.js     # privacy.html: mostra solo la lingua scelta (?lingua=it|en), "Chiudi" se aperta dall'app
 │   ├── icone.js       # icone delle categorie predefinite (solo interfaccia)
 │   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
@@ -276,8 +276,10 @@ e assenza di XSS sono la priorità.
   e quindi lo stesso spazio del browser: non pubblicare altri siti Pages in questa organizzazione.
 - Lo script di Google Identity Services si carica solo quando l'utente sceglie di accedere
   (o è già collegato), così chi non usa Google non manda nessuna richiesta a Google.
-- `privacy.html` (italiano e inglese; i link dell'app aggiungono `?lingua=` e `js/privacy.js` mostra solo
-  quella lingua) spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
+- `privacy.html` (italiano e inglese; i link dell'app aggiungono `?lingua=…&da=app` e `js/privacy.js` mostra
+  solo quella lingua). Dall'app si apre in una nuova scheda (`target="_blank"`), perché uscire dalla pagina
+  farebbe perdere il token, che è solo in memoria; con `da=app` "Torna" diventa "Chiudi" e chiude la
+  scheda (decisione del 17/12/2026). Spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
   che noi non li riceviamo, quale permesso Google viene chiesto, come cancellarli
   (Drive → Impostazioni → Gestisci app → elimina i dati nascosti dell'app).
 
