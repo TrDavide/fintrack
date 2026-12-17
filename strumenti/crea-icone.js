@@ -14,7 +14,7 @@ const ICONE = [
   ["icone/icona.svg", 512, "icone/icona-512.png", true],
   ["icone/icona-maskable.svg", 192, "icone/icona-maskable-192.png", false],
   ["icone/icona-maskable.svg", 512, "icone/icona-maskable-512.png", false],
-  ["icone/icona-maskable.svg", 180, "icone/apple-touch-icon.png", false],
+  ["icone/icona-piena.svg", 180, "icone/apple-touch-icon.png", false],
 ];
 
 // Prima si controlla che ogni SVG esista: una pagina di errore non deve diventare un'icona.
