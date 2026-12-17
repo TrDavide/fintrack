@@ -1,6 +1,7 @@
 // Schermata Movimenti: riepilogo del mese, elenco per giorno e modulo del movimento.
 
 import * as storage from "./storage.js";
+import { iconaCategoria } from "./icone.js";
 import {
   DATA_MINIMA,
   dataLocale,
@@ -242,11 +243,7 @@ function creaRiga(m) {
   const categoria = stato.categorie.find((c) => c.id === m.categoriaId);
   const nome = categoria ? nomeCategoria(categoria) : "?";
   const importo = formattaMovimento(m.importoCent, m.tipo);
-  const pallino = crea("span", {
-    classe: "pallino",
-    attributi: { "aria-hidden": "true" },
-  });
-  if (categoria) pallino.style.backgroundColor = categoria.colore;
+  const icona = iconaCategoria(categoria, nome);
   const testi = crea("span", { classe: "testi-riga" }, [
     crea("span", { classe: "nome-categoria", testo: nome }),
   ]);
@@ -263,7 +260,7 @@ function creaRiga(m) {
       },
     },
     [
-      pallino,
+      icona,
       testi,
       crea("span", { classe: `importo ${m.tipo}`, testo: importo }),
     ],

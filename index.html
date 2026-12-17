@@ -10,11 +10,26 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="light dark" />
     <title>FinTrack</title>
-    <meta name="theme-color" content="#257de0" />
+    <meta
+      name="theme-color"
+      content="#f3f5f9"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0a1020"
+      media="(prefers-color-scheme: dark)"
+    />
     <link rel="icon" href="icone/icona.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icone/apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="vendor/pico.min.css" />
+    <link
+      rel="preload"
+      href="vendor/inter/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="css/style.css" />
     <script src="vendor/chart.umd.min.js" defer></script>
     <script type="module" src="js/main.js"></script>
@@ -22,7 +37,10 @@
   <body>
     <header class="testata">
       <div class="container testata-interna">
-        <strong class="logo" data-testo="app.titolo"></strong>
+        <span class="marchio">
+          <img src="icone/icona.svg" alt="" width="34" height="34" />
+          <strong class="logo" data-testo="app.titolo"></strong>
+        </span>
         <nav id="navigazione" data-testo-aria="nav.principale">
           <ul>
             <li>
@@ -73,6 +91,13 @@
       <!-- Benvenuto: solo al primo utilizzo -->
       <section id="schermata-benvenuto" class="schermata" hidden>
         <article class="benvenuto">
+          <img
+            class="benvenuto-logo"
+            src="icone/icona.svg"
+            alt=""
+            width="88"
+            height="88"
+          />
           <h1 data-testo="benvenuto.titolo"></h1>
           <p data-testo="benvenuto.testo"></p>
           <p><strong data-testo="benvenuto.privacy"></strong></p>
@@ -105,7 +130,9 @@
             id="mese-precedente"
             data-testo-aria="movimenti.mese-precedente"
           >
-            ‹
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
           </button>
           <h2 id="mese-titolo" aria-live="polite"></h2>
           <button
@@ -114,11 +141,43 @@
             id="mese-successivo"
             data-testo-aria="movimenti.mese-successivo"
           >
-            ›
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
           </button>
         </div>
+        <section
+          class="riepilogo"
+          id="riepilogo-mese"
+          data-testo-aria="riepilogo.titolo"
+        >
+          <div class="riepilogo-saldo">
+            <small data-testo="riepilogo.saldo"></small
+            ><span id="riepilogo-saldo" class="importo"></span>
+          </div>
+          <div class="riepilogo-voce">
+            <span class="riepilogo-icona entrata" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M17 7L7 17M7 9v8h8" /></svg>
+            </span>
+            <small data-testo="riepilogo.entrate"></small
+            ><span id="riepilogo-entrate" class="importo entrata"></span>
+          </div>
+          <div class="riepilogo-voce">
+            <span class="riepilogo-icona uscita" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" /></svg>
+            </span>
+            <small data-testo="riepilogo.uscite"></small
+            ><span id="riepilogo-uscite" class="importo uscita"></span>
+          </div>
+        </section>
         <details id="pannello-filtri" class="filtri">
-          <summary data-testo="filtri.titolo"></summary>
+          <summary>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <span data-testo="filtri.titolo"></span>
+          </summary>
           <label>
             <span data-testo="filtri.cerca"></span>
             <input
@@ -161,24 +220,6 @@
           <span id="risultati-numero"></span>
           <strong id="risultati-totale" class="importo"></strong>
         </p>
-        <section
-          class="riepilogo"
-          id="riepilogo-mese"
-          data-testo-aria="riepilogo.titolo"
-        >
-          <div>
-            <small data-testo="riepilogo.entrate"></small
-            ><span id="riepilogo-entrate" class="importo entrata"></span>
-          </div>
-          <div>
-            <small data-testo="riepilogo.uscite"></small
-            ><span id="riepilogo-uscite" class="importo uscita"></span>
-          </div>
-          <div>
-            <small data-testo="riepilogo.saldo"></small
-            ><span id="riepilogo-saldo" class="importo"></span>
-          </div>
-        </section>
         <aside id="promemoria-backup" class="promemoria" hidden>
           <p data-testo="promemoria.testo"></p>
           <div>
@@ -241,7 +282,9 @@
             id="periodo-precedente"
             data-testo-aria="statistiche.precedente"
           >
-            ‹
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
           </button>
           <h2 id="periodo-titolo" aria-live="polite"></h2>
           <button
@@ -250,7 +293,9 @@
             id="periodo-successivo"
             data-testo-aria="statistiche.successivo"
           >
-            ›
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
           </button>
         </div>
         <div id="periodo-personalizzato" class="periodo-personalizzato" hidden>

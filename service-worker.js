@@ -5,7 +5,7 @@
 // test/service-worker.test.js controlla che sia aggiornata. Quando cambia, il browser
 // scarica la nuova versione e la usa alla riapertura successiva dell'app (CA-10.3).
 
-const VERSIONE = "6fec038e4632";
+const VERSIONE = "6abdb58357ff";
 const PREFISSO = "bilancio-";
 const CACHE = `${PREFISSO}${VERSIONE}`;
 
@@ -17,6 +17,7 @@ const FILE = [
   "css/style.css",
   "icone/icona.svg",
   "icone/icona-maskable.svg",
+  "icone/icona-piena.svg",
   "icone/icona-192.png",
   "icone/icona-512.png",
   "icone/icona-maskable-192.png",
@@ -26,6 +27,7 @@ const FILE = [
   "js/backup.js",
   "js/charts.js",
   "js/config.js",
+  "js/icone.js",
   "js/main.js",
   "js/merge.js",
   "js/model.js",
@@ -43,7 +45,7 @@ const FILE = [
   "js/ui.js",
   "vendor/chart.umd.min.js",
   "vendor/dexie.mjs",
-  "vendor/pico.min.css",
+  "vendor/inter/inter-latin-wght-normal.woff2",
 ];
 
 self.addEventListener("install", (evento) => {

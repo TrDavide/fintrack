@@ -1,6 +1,7 @@
 // Schermata Categorie: elenchi per tipo, modulo della categoria ed eliminazione.
 
 import * as storage from "./storage.js";
+import { iconaCategoria } from "./icone.js";
 import {
   contaUsi,
   erroreBudget,
@@ -60,11 +61,7 @@ export async function mostraCategorie() {
 
 function creaVoce(c) {
   const nome = nomeCategoria(c);
-  const pallino = crea("span", {
-    classe: "pallino",
-    attributi: { "aria-hidden": "true" },
-  });
-  pallino.style.backgroundColor = c.colore;
+  const icona = iconaCategoria(c, nome);
   const pulsante = crea(
     "button",
     {
@@ -78,7 +75,7 @@ function creaVoce(c) {
         ].join(". "),
       },
     },
-    [pallino, crea("span", { testo: nome }, testoBudget(c))],
+    [icona, crea("span", { testo: nome }, testoBudget(c))],
   );
   pulsante.addEventListener("click", () => apriModulo(c, c.tipo));
   return crea("li", {}, [pulsante]);
