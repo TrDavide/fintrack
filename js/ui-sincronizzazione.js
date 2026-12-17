@@ -12,6 +12,7 @@ import { esportaBackup } from "./ui-backup.js";
 
 const ATTESA_DOPO_SALVATAGGIO_MS = 1500;
 const DURATA_AVVISO_APERTURA_MS = 12000;
+const OGNI_MS = 2 * 60 * 1000; // sincronizzazione periodica mentre l'app è aperta
 
 let collegato = false; // copia in memoria dell'impostazione "googleCollegato"
 let email = ""; // solo in memoria, per mostrare l'account
@@ -19,6 +20,8 @@ let inCorso = false;
 let daRipetere = false;
 let timer;
 let stato = { chiave: "google.stato.mai" };
+let rinnovo = null; // promessa del rinnovo del token partito da un tocco (true se riuscito)
+let rinnovoAlTocco = true; // false se l'utente ha chiuso la finestra di Google
 
 // ---------------------------------------------------------------- stato
 
@@ -184,6 +187,8 @@ function programma() {
 
 /** Senza token valido (scaduto dopo circa un'ora) serve un tocco dell'utente. */
 function sincronizzaAutomatica() {
+  // Il tocco che ha salvato sta già rinnovando il token: sincronizza lui alla fine.
+  if (rinnovo) return;
   if (navigator.onLine && !auth.tokenValido()) {
     impostaStato("google.stato.serve-accesso");
     avvisaDiToccare();
@@ -221,6 +226,8 @@ async function sincronizzaConClic() {
  * che con `riprova` ha il pulsante "Continua". Restituisce true se il token c'è.
  */
 async function preparaToken(riprova = null) {
+  // Lo stesso tocco ha già aperto la finestra di Google (rinnovo al tocco): la si aspetta.
+  if (rinnovo) return (await rinnovo) && auth.tokenValido();
   if (auth.tokenValido()) return true;
   if (!auth.scriptPronto()) {
     await auth.caricaScript();
@@ -233,8 +240,72 @@ async function preparaToken(riprova = null) {
       return false;
     }
   }
-  await auth.richiediToken();
+  await auth.richiediToken(email);
+  rinnovoAlTocco = true;
   return true;
+}
+
+// ---------------------------------------------------------------- automatica
+
+/**
+ * Tocco qualsiasi nell'app (fase di cattura, prima dei gestori dei pulsanti): se Google
+ * è collegato e il token manca o scade entro pochi minuti, ne chiede uno nuovo. Google
+ * dà un token solo dopo un clic, quindi è il modo per non dover premere "Sincronizza ora".
+ * La finestra di Google si apre e si richiude da sola. Non parte con una finestra di
+ * dialogo aperta, su "Esci" o se l'utente ha già chiuso la finestra di Google.
+ */
+function rinnovaAlTocco(evento) {
+  if (!collegato || !rinnovoAlTocco || rinnovo) return;
+  if (!auth.configurato() || !auth.scriptPronto() || !navigator.onLine) return;
+  if (!auth.daRinnovare() || auth.richiestaInCorso() || inCorso) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;
+  if (document.querySelector("dialog[open]")) return;
+  if (evento.target instanceof Element && evento.target.closest("#google-esci"))
+    return;
+  const scaduto = !auth.tokenValido();
+  rinnovo = auth
+    .richiediToken(email)
+    .then(
+      () => true,
+      (errore) => {
+        if (
+          errore instanceof auth.ErroreAccesso &&
+          errore.tipo === "annullato"
+        ) {
+          // Finestra chiusa: niente più finestre automatiche fino a "Sincronizza ora".
+          rinnovoAlTocco = false;
+          if (scaduto) impostaStato("google.stato.serve-accesso");
+        } else {
+          mostraErrore(errore);
+        }
+        return false;
+      },
+    )
+    .finally(() => {
+      rinnovo = null;
+    });
+  rinnovo.then((riuscito) => {
+    if (riuscito) programma();
+  });
+}
+
+/** Mentre l'app è aperta e in primo piano, scarica ogni tanto le modifiche degli altri. */
+function sincronizzaPeriodica() {
+  if (document.visibilityState !== "visible") return;
+  if (!collegato || !navigator.onLine || !auth.tokenValido() || inCorso) return;
+  sincronizza();
+}
+
+/** Tornando sull'app (o riaprendola dallo sfondo) si sincronizza subito. */
+function tornatoSullApp() {
+  if (document.visibilityState !== "visible" || !collegato) return;
+  if (!navigator.onLine) return;
+  if (auth.tokenValido()) {
+    programma();
+  } else {
+    impostaStato("google.stato.serve-accesso");
+    if (rinnovoAlTocco) avvisaDiToccare();
+  }
 }
 
 /**
@@ -385,6 +456,9 @@ export async function preparaSincronizzazione() {
   $("google-accedi").addEventListener("click", sincronizzaConClic);
   $("google-sincronizza").addEventListener("click", sincronizzaConClic);
   $("google-esci").addEventListener("click", esci);
+  document.addEventListener("click", rinnovaAlTocco, true);
+  document.addEventListener("visibilitychange", tornatoSullApp);
+  setInterval(sincronizzaPeriodica, OGNI_MS);
   document.addEventListener("dati-cambiati", (evento) => {
     if (evento.detail?.origine === "utente") programma();
   });

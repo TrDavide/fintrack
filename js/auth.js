@@ -7,6 +7,7 @@ import { CLIENT_ID } from "./config.js";
 export const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const URL_SCRIPT = "https://accounts.google.com/gsi/client";
 const MARGINE_SCADENZA_MS = 60 * 1000;
+const RINNOVO_ANTICIPATO_MS = 10 * 60 * 1000;
 
 let token = null;
 let scadenza = 0;
@@ -93,15 +94,19 @@ function creaClient(numero) {
 /**
  * Chiede un token a Google. Va chiamata durante un clic dell'utente, con lo script
  * già caricato, altrimenti il browser può bloccare la finestra di Google.
+ * `suggerimento` è l'email dell'account già usato (solo in memoria): con più account
+ * Google nello stesso browser evita di doverlo scegliere ogni volta.
  */
-export function richiediToken() {
+export function richiediToken(suggerimento = "") {
   if (!scriptPronto()) return Promise.reject(new ErroreAccesso("script"));
   concludi(new ErroreAccesso("annullato")); // una richiesta alla volta
   const numero = ++ultimaRichiesta;
   return new Promise((risolvi, rifiuta) => {
     inAttesa = { risolvi, rifiuta };
     try {
-      creaClient(numero).requestAccessToken({ prompt: "" });
+      const opzioni = { prompt: "" };
+      if (suggerimento) opzioni.hint = suggerimento;
+      creaClient(numero).requestAccessToken(opzioni);
     } catch (errore) {
       console.warn(errore);
       concludi(new ErroreAccesso("google"));
@@ -111,6 +116,16 @@ export function richiediToken() {
 
 export function tokenValido() {
   return token !== null && Date.now() < scadenza - MARGINE_SCADENZA_MS;
+}
+
+/** Il token manca o scade entro 10 minuti: conviene chiederne uno nuovo al prossimo tocco. */
+export function daRinnovare() {
+  return token === null || Date.now() >= scadenza - RINNOVO_ANTICIPATO_MS;
+}
+
+/** C'è una finestra di Google aperta in attesa di risposta. */
+export function richiestaInCorso() {
+  return inAttesa !== null;
 }
 
 /** Il token attuale, oppure null se manca o sta per scadere. */

@@ -24,17 +24,23 @@ const CLIENT_ID_PROVA = "123-prova.apps.googleusercontent.com";
 // Script servito al posto di https://accounts.google.com/gsi/client.
 const GIS_FINTO = `
 (() => {
-  window.__gis = { config: null, richieste: 0, revocati: 0 };
+  window.__gis = { config: null, richieste: 0, revocati: 0, opzioni: null };
+  // window.__gisChiudi = true: l'utente chiude la finestra; window.__gisDurata: secondi del token.
   window.google = { accounts: { oauth2: {
     initTokenClient(config) {
       window.__gis.config = { client_id: config.client_id, scope: config.scope };
       return {
-        requestAccessToken() {
+        requestAccessToken(opzioni) {
           window.__gis.richieste++;
+          window.__gis.opzioni = opzioni ?? null;
+          if (window.__gisChiudi) {
+            setTimeout(() => config.error_callback({ type: "popup_closed" }));
+            return;
+          }
           const account = window.__accountFinto || "A";
           setTimeout(() => config.callback({
             access_token: "tokenfinto" + account + Math.random().toString(36).slice(2),
-            expires_in: 3599, scope: config.scope, token_type: "Bearer",
+            expires_in: window.__gisDurata || 3599, scope: config.scope, token_type: "Bearer",
           }));
         },
       };
@@ -631,7 +637,7 @@ await prova(
       movimenti: suDrive.movimenti.filter((m) => m.descrizione === "Pane"),
     };
     const percorso = join(
-      mkdtempSync(join(tmpdir(), "bilancio-import-")),
+      mkdtempSync(join(tmpdir(), "fintrack-import-")),
       "backup.json",
     );
     writeFileSync(percorso, JSON.stringify(file));
@@ -760,6 +766,154 @@ await prova(
   },
 );
 
+// Un tocco in un punto qualsiasi dell'app (non su un pulsante di Google).
+const TOCCO = `(async () => { __.el("main").click(); await __.pausa(300); return window.__gis.richieste; })()`;
+const haMovimento = (lato, descrizione) =>
+  lato.v(
+    `(async () => (await __.movimenti()).some((m) => !m.eliminato && m.descrizione === ${JSON.stringify(descrizione)}))()`,
+  );
+// Un altro dispositivo dello stesso account aggiunge un movimento su Drive.
+function daAltroDispositivo(descrizione) {
+  const [file] = fileDi("A");
+  const dati = JSON.parse(file.contenuto);
+  const modello = attivi(dati)[0];
+  const adesso = new Date().toISOString();
+  dati.movimenti.push({
+    ...modello,
+    id: crypto.randomUUID(),
+    descrizione,
+    creatoIl: adesso,
+    aggiornatoIl: adesso,
+  });
+  file.contenuto = JSON.stringify(dati);
+  file.versione++;
+}
+
+async function attendiMovimento(lato, descrizione, ms) {
+  const fine = Date.now() + ms;
+  while (Date.now() < fine) {
+    if (await haMovimento(lato, descrizione)) return true;
+    await attesa(500);
+  }
+  return false;
+}
+
+await prova(
+  "riaprendo l'app: un tocco qualsiasi rinnova il permesso e sincronizza, senza «Sincronizza ora»",
+  async () => {
+    daAltroDispositivo("Cinema");
+    await pc.v(`__.attendi(() => window.__gis !== undefined)`);
+    const richieste = await pc.v(TOCCO);
+    const arrivato = await attendiMovimento(pc, "Cinema", 8000);
+    const r = await pc.v(`(async () => ({
+      opzioni: window.__gis.opzioni,
+      secondoTocco: (__.el("main").click(), await __.pausa(300), window.__gis.richieste),
+      stato: __.testo("#google-stato"),
+    }))()`);
+    return (
+      (richieste === 1 &&
+        arrivato &&
+        r.opzioni?.prompt === "" &&
+        r.secondoTocco === 1 &&
+        r.stato.startsWith("Ultima sincronizzazione")) || {
+        richieste,
+        arrivato,
+        ...r,
+      }
+    );
+  },
+);
+
+await prova(
+  "permesso in scadenza (meno di 10 minuti): rinnovato al tocco, con l'email come suggerimento",
+  async () => {
+    const r = await pc.v(`(async () => {
+    const auth = await import("/js/auth.js");
+    window.__gisDurata = 300;
+    auth.dimenticaToken();
+    __.el("main").click(); await __.pausa(300);
+    const primo = window.__gis.richieste;
+    await __.attendi(__.finito);
+    const valido = auth.tokenValido();
+    __.el("main").click(); await __.pausa(300);
+    window.__gisDurata = 0;
+    return { primo, secondo: window.__gis.richieste, valido, opzioni: window.__gis.opzioni };
+  })()`);
+    return (
+      (r.secondo === r.primo + 1 &&
+        r.valido &&
+        r.opzioni?.hint === "utente.a@example.com") ||
+      r
+    );
+  },
+);
+
+await prova(
+  "finestra di Google chiusa: nessun'altra finestra automatica fino a «Sincronizza ora»",
+  async () => {
+    const r = await pc.v(`(async () => {
+    const auth = await import("/js/auth.js");
+    await __.attendi(__.finito);
+    const prima = window.__gis.richieste;
+    window.__gisChiudi = true;
+    auth.dimenticaToken();
+    __.el("main").click(); await __.pausa(300);
+    const chiusa = window.__gis.richieste;
+    __.el("main").click(); await __.pausa(300);
+    const altroTocco = window.__gis.richieste;
+    const stato = __.testo("#google-stato");
+    window.__gisChiudi = false;
+    const dopoPulsante = await __.sincronizza();
+    auth.dimenticaToken();
+    __.el("main").click(); await __.pausa(300);
+    await __.attendi(__.finito);
+    return { prima, chiusa, altroTocco, stato, dopoPulsante, riattivato: window.__gis.richieste, valido: auth.tokenValido() };
+  })()`);
+    return (
+      (r.chiusa === r.prima + 1 &&
+        r.altroTocco === r.chiusa &&
+        r.stato === "Premi «Sincronizza ora» per ricollegarti a Google." &&
+        r.dopoPulsante.startsWith("Ultima sincronizzazione") &&
+        r.riattivato === r.altroTocco + 2 &&
+        r.valido) ||
+      r
+    );
+  },
+);
+
+await prova(
+  "nessun rinnovo automatico su «Esci» o con una finestra di dialogo aperta",
+  async () => {
+    const r = await pc.v(`(async () => {
+    const auth = await import("/js/auth.js");
+    const prima = window.__gis.richieste;
+    auth.dimenticaToken();
+    location.hash = "#impostazioni"; await __.pausa(200);
+    __.clic("#google-esci");
+    await __.attendi(__.finestra);
+    __.el("#conferma-testo").click(); await __.pausa(300);
+    const conDialogo = window.__gis.richieste;
+    __.el("#dialogo-conferma").close(); await __.pausa(300);
+    __.el("main").click(); await __.pausa(300);
+    await __.attendi(__.finito);
+    return { prima, conDialogo, dopo: window.__gis.richieste, collegato: __.visibile("#google-sincronizza") };
+  })()`);
+    return (
+      (r.conDialogo === r.prima && r.dopo === r.prima + 1 && r.collegato) || r
+    );
+  },
+);
+
+await prova("tornando sull'app si sincronizza da sola", async () => {
+  daAltroDispositivo("Libro");
+  await pc.v(`(() => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    return true;
+  })()`);
+  return attendiMovimento(pc, "Libro", 8000);
+});
+
 await prova(
   "Esci durante un accesso in corso: la risposta di Google non ricollega",
   async () => {
@@ -772,6 +926,15 @@ await prova(
     return { esito: await richiesta, valido: auth.tokenValido() };
   })()`);
     return (r.esito === "annullato" && !r.valido) || r;
+  },
+);
+
+await prova(
+  "ogni 2 minuti, senza toccare niente, arrivano le modifiche dell'altro dispositivo",
+  async () => {
+    daAltroDispositivo("Treno");
+    if (await haMovimento(pc, "Treno")) return "già arrivato prima dell'attesa";
+    return attendiMovimento(pc, "Treno", 130000);
   },
 );
 
