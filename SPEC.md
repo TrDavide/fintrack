@@ -1,4 +1,4 @@
-# Bilancio — Specifica funzionale
+# FinTrack — Specifica funzionale
 
 Versione 1 · 16/12/2026 · stato: **bozza da approvare** (entrambi i soci)
 
@@ -216,7 +216,7 @@ indirizzo (`#movimenti`, `#statistiche`, `#categorie`, `#impostazioni`).
 
 ### 4.7 Backup e persistenza (fase 3)
 
-**Export JSON.** Scarica `bilancio-backup-AAAA-MM-GG.json` nello stesso formato usato su Drive
+**Export JSON.** Scarica `fintrack-backup-AAAA-MM-GG.json` nello stesso formato usato su Drive
 (`CLAUDE.md`, "Modello dei dati"), **compresi** i record eliminati.
 
 **Import JSON.** Prima controlla l'intero file; poi chiede conferma: "Sostituirà tutti i dati

@@ -18,7 +18,7 @@ const testo = readFileSync(
 const esempio = JSON.parse(testo);
 
 test("nome del file di backup", () => {
-  assert.equal(nomeFileBackup("2026-12-16"), "bilancio-backup-2026-12-16.json");
+  assert.equal(nomeFileBackup("2026-12-16"), "fintrack-backup-2026-12-16.json");
 });
 
 test("export e import danno gli stessi dati (CA-7.1)", () => {

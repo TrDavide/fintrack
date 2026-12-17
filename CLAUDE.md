@@ -1,4 +1,4 @@
-# Bilancio — tracker personale di entrate e uscite
+# FinTrack — tracker personale di entrate e uscite
 
 Web app statica, pubblicata con GitHub Pages, che chiunque abbia il link può usare
 per registrare le proprie entrate e uscite con le loro categorie e vedere le statistiche
@@ -13,6 +13,10 @@ Principi fondamentali:
   e un utente non può vedere quelli di un altro.
 - **Italiano e inglese:** interfaccia in italiano (predefinita) con la possibilità di passare
   all'inglese. Tutti i testi stanno in `js/testi.js`.
+
+Nome dell'app: **FinTrack** (decisione del 17/12/2026, prima si chiamava Bilancio). I nomi interni
+che l'utente non vede restano `bilancio` (database IndexedDB, file `bilancio.json` su Drive, prefisso
+della cache `bilancio-`): cambiarli farebbe sparire i dati di chi usa già l'app.
 
 Organizzazione GitHub: `project-moneytracking`, repository `fintrack` (pubblica, solo codice;
 decisione del 16/12/2026). Sito: `https://project-moneytracking.github.io/fintrack/`,
@@ -76,6 +80,7 @@ fintrack/
 │   ├── auth.js        # accesso con Google, token in memoria
 │   ├── sync.js        # sincronizzazione con Google Drive (appDataFolder)
 │   ├── merge.js       # unione dei dati tra dispositivi (funzioni pure)
+│   ├── privacy.js     # privacy.html: mostra solo la lingua scelta (?lingua=it|en)
 │   ├── ui.js          # strumenti comuni dell'interfaccia (elementi, finestre, avvisi)
 │   ├── ui-movimenti.js    # schermata Movimenti e modulo del movimento
 │   ├── ui-categorie.js    # schermata Categorie
@@ -198,10 +203,15 @@ Regole:
 - Riconoscere l'account: `about?fields=user(permissionId,emailAddress)` (basta `drive.appdata`).
   Sul dispositivo si salva solo l'impronta SHA-256 di `permissionId` (`ultimoAccount`); l'email
   resta in memoria, solo per mostrarla.
-- Sincronizzare dopo ogni salvataggio, al ritorno online e con il pulsante "Sincronizza ora".
-  All'apertura, se l'utente è già collegato, il token non c'è più (è solo in memoria) e Google
-  ne dà uno nuovo solo dopo un clic: l'app carica lo script di Google e mostra un avviso con
-  "Sincronizza ora". Mostrare lo stato: ultima sincronizzazione, errori, offline.
+- Sincronizzare dopo ogni salvataggio, al ritorno online, quando si torna sull'app (`visibilitychange`),
+  ogni 2 minuti mentre è aperta e con il pulsante "Sincronizza ora" (decisione del 17/12/2026).
+- Rinnovo al tocco: Google dà un token solo dopo un clic, quindi se il token manca o scade entro
+  10 minuti lo si chiede al primo tocco qualsiasi nell'app (`rinnovaAlTocco`, in fase di cattura).
+  Mai con una finestra di dialogo aperta o su "Esci"; se l'utente chiude la finestra di Google,
+  niente più rinnovi automatici fino a "Sincronizza ora". `hint` = email in memoria.
+- All'apertura, se l'utente è già collegato, il token non c'è più (è solo in memoria): l'app carica
+  subito lo script di Google e mostra un avviso con "Sincronizza ora"; basta un tocco qualsiasi.
+  Mostrare lo stato: ultima sincronizzazione, errori, offline.
 - Client ID OAuth in `js/config.js`: è pubblico e può stare nel codice. Non esiste client secret.
 
 ## App installabile e offline (fase 6)
@@ -258,7 +268,8 @@ e assenza di XSS sono la priorità.
   e quindi lo stesso spazio del browser: non pubblicare altri siti Pages in questa organizzazione.
 - Lo script di Google Identity Services si carica solo quando l'utente sceglie di accedere
   (o è già collegato), così chi non usa Google non manda nessuna richiesta a Google.
-- `privacy.html` (italiano e inglese) spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
+- `privacy.html` (italiano e inglese; i link dell'app aggiungono `?lingua=` e `js/privacy.js` mostra solo
+  quella lingua) spiega: dove sono i dati (browser e, se collegato, Google Drive dell'utente),
   che noi non li riceviamo, quale permesso Google viene chiesto, come cancellarli
   (Drive → Impostazioni → Gestisci app → elimina i dati nascosti dell'app).
 

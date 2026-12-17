@@ -109,6 +109,16 @@ await sessione.vai(indirizzo);
 
 // ---------------------------------------------------------------- primo utilizzo
 
+await prova(
+  "nome dell'app: FinTrack nel titolo, nel logo, nel benvenuto e nel manifest",
+  () =>
+    v(`(async () => {
+    const manifest = await (await fetch("manifest.webmanifest")).json();
+    const r = { titolo: document.title, logo: __.testo(".logo"), benvenuto: __.testo("#schermata-benvenuto h1"), nome: manifest.name, breve: manifest.short_name };
+    return (r.titolo === "FinTrack" && r.logo === "FinTrack" && r.benvenuto === "Benvenuto in FinTrack" && r.nome === "FinTrack" && r.breve === "FinTrack") || r;
+  })()`),
+);
+
 await prova("CA-1.1 benvenuto alla prima apertura", () =>
   v(
     `__.visibile("#schermata-benvenuto") && !__.visibile("#navigazione") && !__.visibile("#pulsante-aggiungi")`,
@@ -766,7 +776,7 @@ await prova(
 
 // ---------------------------------------------------------------- backup (fase 3)
 
-const cartellaDownload = mkdtempSync(join(tmpdir(), "bilancio-download-"));
+const cartellaDownload = mkdtempSync(join(tmpdir(), "fintrack-download-"));
 await sessione.consentiDownload(cartellaDownload);
 
 /** Aspetta che nella cartella dei download compaia un file che inizia con `prefisso`. */
@@ -816,7 +826,7 @@ await prova(
     await v(
       `(async () => { __.clic("#esporta-json"); await __.pausa(500); return true; })()`,
     );
-    backupScaricato = await attendiDownload("bilancio-backup-");
+    backupScaricato = await attendiDownload("fintrack-backup-");
     const nelDatabase = await v(
       `(async () => JSON.stringify(await (await __.storage()).esportaTutto()))()`,
     );
@@ -832,7 +842,7 @@ await prova("CA-7.4 export CSV con BOM e intestazione italiana", async () => {
   await v(
     `(async () => { __.clic("#esporta-csv"); await __.pausa(500); return true; })()`,
   );
-  const csv = await attendiDownload("bilancio-movimenti-");
+  const csv = await attendiDownload("fintrack-movimenti-");
   return csv.startsWith("﻿Data;Tipo;Categoria;Importo (€);Descrizione")
     ? true
     : csv.slice(0, 80);
@@ -972,7 +982,7 @@ await prova(
 // ---------------------------------------------------------------- privacy (fase 4)
 
 await prova(
-  "CA-8.2 pagina privacy raggiungibile dalle impostazioni, in italiano e inglese",
+  "CA-8.2 pagina privacy dalle impostazioni: solo la lingua scelta, con il link all'altra",
   async () => {
     await v(
       `(async () => { location.hash = "#impostazioni"; await __.pausa(300); return true; })()`,
@@ -982,25 +992,49 @@ await prova(
     try {
       await sessione.vai(href);
       r = await v(`({
+    titolo: document.title,
     it: document.querySelector("#italiano h1").textContent,
-    en: document.querySelector("#english h1").textContent,
-    visibili: __.visibile("#italiano h1") && __.visibile("#english h1"),
+    soloItaliano: __.visibile("#italiano h1") && !__.visibile("#english h1"),
+    lang: document.documentElement.lang,
+    torna: __.testo("#torna"),
+    altra: __.testo("#cambia-lingua"),
     appdata: document.body.innerText.includes("drive.appdata"),
     cancella: document.body.innerText.includes("Elimina dati app nascosti"),
     larghezzaOk: document.documentElement.scrollWidth <= window.innerWidth,
   })`);
       await foto("14-privacy", true);
+      await v(`(__.el("#cambia-lingua").click(), true)`);
+      await attesa(800);
+      r.inglese = await v(`({
+    indirizzo: location.search,
+    en: document.querySelector("#english h1").textContent,
+    soloInglese: __.visibile("#english h1") && !__.visibile("#italiano h1"),
+    lang: document.documentElement.lang,
+    torna: __.testo("#torna"),
+    altra: __.testo("#cambia-lingua"),
+  })`);
+      await foto("14b-privacy-inglese", true);
     } finally {
       await sessione.vai(indirizzo); // le prove dopo continuano nell'app anche se questa fallisce
     }
     const ok =
+      href.endsWith("privacy.html?lingua=it") &&
+      r.titolo === "FinTrack · Privacy" &&
       r.it === "Dove finiscono i tuoi dati" &&
-      r.en === "Where your data goes" &&
-      r.visibili &&
+      r.soloItaliano &&
+      r.lang === "it" &&
+      r.torna === "← Torna a FinTrack" &&
+      r.altra === "English" &&
       r.appdata &&
       r.cancella &&
-      r.larghezzaOk;
-    return ok ? true : r;
+      r.larghezzaOk &&
+      r.inglese.indirizzo === "?lingua=en" &&
+      r.inglese.en === "Where your data goes" &&
+      r.inglese.soloInglese &&
+      r.inglese.lang === "en" &&
+      r.inglese.torna === "← Back to FinTrack" &&
+      r.inglese.altra === "Italiano";
+    return ok ? true : { href, ...r };
   },
 );
 
@@ -1025,7 +1059,10 @@ await prova(
       .filter((m) => !m.eliminato && m.tipo === "entrata" && m.data.startsWith(mese))
       .reduce((somma, m) => somma + m.importoCent, 0);
     const atteso = "+" + new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", useGrouping: "always" }).format(centesimi / 100);
+    location.hash = "#impostazioni"; await __.pausa(300);
+    const privacy = __.el("#link-privacy").getAttribute("href");
     return nav === "Transactions" && document.documentElement.lang === "en" && nomi.includes("Home and rent")
+      && privacy === "privacy.html?lingua=en"
       && nomi.includes("Luce e gas") && nomi.includes("Palestra") && importo === atteso;
   })()`);
   },

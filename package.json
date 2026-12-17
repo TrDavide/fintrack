@@ -1,5 +1,5 @@
 {
-  "name": "bilancio",
+  "name": "fintrack",
   "private": true,
   "type": "module",
   "description": "Serve solo a eseguire i test con Node: l'app non ha dipendenze né build.",
