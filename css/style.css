@@ -367,15 +367,68 @@ select {
   background-size: 1.1rem;
 }
 
+/* Safari su iPhone dà ai campi data una larghezza minima fissa (più di metà
+   schermo): senza l'aspetto nativo il campo si adatta alla sua colonna. */
 input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
   min-width: 0;
+  padding-inline: 0.7rem;
+  max-width: 100%;
+  text-align: left;
 }
 
+/* "Dal" e "Al" sempre affiancati, anche sui telefoni stretti. */
+.filtri-date,
+.periodo-personalizzato > .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Caselle disegnate da noi: su iPhone in modalità scura quelle native sono nere. */
 input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
   width: 1.2rem;
   height: 1.2rem;
   margin: 0;
-  accent-color: var(--primario);
+  border: 1.5px solid var(--bordo-campo);
+  border-radius: 0.4rem;
+  background: var(--superficie);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--primario-testo);
+  clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 24%, 86% 10%, 38% 72%);
+  transform: scale(0);
+  transition: transform 0.12s;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--primario);
+  background: var(--primario);
+}
+
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primario) 45%, transparent);
+  outline-offset: 2px;
 }
 
 fieldset {
@@ -459,8 +512,12 @@ label small.errore-campo {
 }
 
 #navigazione a svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+#navigazione a[aria-current="page"] svg {
+  stroke-width: 2.3;
 }
 
 #navigazione a:hover {
@@ -527,6 +584,17 @@ main.container {
 
   body.con-navigazione main.container {
     padding-bottom: calc(var(--altezza-barra) + 6rem);
+  }
+}
+
+/* Telefoni molto stretti (iPhone SE prima serie): le scritte restano intere. */
+@media (max-width: 359px) {
+  #navigazione ul {
+    grid-template-columns: 1fr 1fr 4.25rem 1fr 1fr;
+  }
+
+  #navigazione a {
+    font-size: 0.6rem;
   }
 }
 
