@@ -33,3 +33,7 @@ Sito pubblicato: https://project-moneytracking.github.io/fintrack/
 La prova nel browser segue i criteri di accettazione di `SPEC.md`, salva gli screenshot nella
 cartella indicata e controlla che non ci siano errori in console, violazioni della CSP o
 richieste verso altre origini.
+
+## Autori
+Nappi Alessandro,
+Trucci Davide
